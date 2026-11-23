@@ -108,39 +108,49 @@ These are tasks that only affect the codebase.
     - [X] Labels
     - [X] Buttons
     - [X] Images
-    - [ ] Check Boxes
+    - [X] Check Boxes
         - [X] Rendering/Sizing
-        - [ ] Clicking
-    - [ ] Scroll elements
+        - [X] Clicking
+    - [X] Scroll elements
         - [X] Rendering/Sizing
-        - [ ] Events
+        - [X] Events
     - [ ] Themes
-        - [ ] Structure
+        - [X] Structure
         - [ ] Switching
-        - [ ] Load IO Interface 
+        - [ ] IO File Interface 
     - [ ] Input boxes
       - [X] Impl
       - [ ] Password mode
       - [ ] Directory filters
-    - [ ] Icon menu
+    - [ ] Item menu
+      - [ ] List view
+      - [ ] Icon view
     - [ ] Dropdowns
     - [ ] Canvases
     - [ ] Console
     - [ ] Throbber
     - [ ] Creation macro
+      - [X] Impl
+      - [ ] Sprites
   - [ ] switch apps
     - [X] Welcome (To test new UI)
+      - [X] Test
+      - [X] Macro
     - [ ] Make UI window wrapper
+    - [ ] Updater
     - [ ] Email
-      - [ ] Started
+      - [X] Login screen
+      - [ ] List screen
+      - [ ] View screen
     - [ ] Web
+      - [ ] Bar
+      - [ ] Webview
     - [ ] App launcher
     - [ ] Cmd
     - [ ] Editor
     - [ ] Files
     - [ ] Settings
     - [ ] Popups
-    - [ ] Updater
   - [ ] switch game UI
     - [ ] bar
     - [ ] desktop icons
