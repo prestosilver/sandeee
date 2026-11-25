@@ -18,7 +18,7 @@ const allocator = util.allocator;
 
 const Element = @This();
 
-const UI_DEBUG = true;
+const UI_DEBUG = builtin.mode == .debug;
 const MAX_ITERATOR_DEPTH = 256;
 
 // This is based off of this blog
@@ -70,7 +70,24 @@ const Insets = struct {
             return .all(value);
         }
 
-        @compileError("todo");
+        return .{
+            .top = if (@hasField(@TypeOf(value), "top"))
+                value.top
+            else
+                0.0,
+            .bottom = if (@hasField(@TypeOf(value), "bottom"))
+                value.bottom
+            else
+                0.0,
+            .left = if (@hasField(@TypeOf(value), "left"))
+                value.left
+            else
+                0.0,
+            .right = if (@hasField(@TypeOf(value), "right"))
+                value.right
+            else
+                0.0,
+        };
     }
 };
 
@@ -396,7 +413,7 @@ pub fn draw(self: *Element) void {
     if (self.vtable.draw) |draw_impl|
         draw_impl(self);
 
-    if (UI_DEBUG) blk: {
+    if (UI_DEBUG and Context.debug) blk: {
         if (self.bounds_abs.w == 0 or self.bounds_abs.h == 0) break :blk;
         self.context.drawRectangleOutline(self.bounds_abs.round(), 3, .red);
         self.context.drawRectangleOutline(self.contentRect().round(), 2, .green);
@@ -422,7 +439,10 @@ pub fn hitTest(self: *Element, pos: Vec2) ?*Element {
             return hit;
     }
 
-    return self;
+    return if (self.flags.focusable)
+        self
+    else
+        null;
 }
 
 pub const Handlers = struct {

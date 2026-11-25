@@ -1,0 +1,53 @@
+.{
+    .kind = "Panel",
+
+    .direction = .column,
+
+    .color = .white,
+
+    .children = .{
+        .menubar = .{
+            .kind = "Panel",
+            .desired_size = .{ .w = .fill },
+            .justify = .space_between,
+            .content_align = .stretch,
+            .direction = .row,
+
+            .border_width = 2,
+            .padding = 2,
+            .gap = 5,
+
+            .children = .{
+                .home = .{
+                    .kind = "Button",
+                    .border_width = 0,
+
+                    .icon = .{
+                        .atlas = "icons",
+                        .source = .{ .x = 0.375, .y = 0.5, .w = 0.125, .h = 0.125 },
+                        .size = .{ .x = 32, .y = 32 },
+                    },
+                },
+                .back = .{
+                    .kind = "Button",
+                    .border_width = 0,
+
+                    .icon = .{
+                        .atlas = "icons",
+                        .source = .{ .x = 0.375, .y = 0.0, .w = 0.125, .h = 0.125 },
+                        .size = .{ .x = 32, .y = 32 },
+                    },
+                },
+                .path = .{
+                    .kind = "Input",
+                    .expand_w = true,
+
+                    .padding = 5,
+                    .margin = 5,
+
+                    .placeholder = "",
+                },
+            },
+        },
+    },
+}

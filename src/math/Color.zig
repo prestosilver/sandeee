@@ -59,3 +59,18 @@ pub fn contrast(c: Color) Color {
         return .white;
     }
 }
+
+pub fn fromCfg(value: anytype) Color {
+    if (@TypeOf(value) == @EnumLiteral())
+        return @field(Color, @tagName(value));
+
+    return .{
+        .r = value.r,
+        .g = value.g,
+        .b = value.b,
+        .a = if (@hasField(@TypeOf(value), "a"))
+            value.a
+        else
+            1.0,
+    };
+}

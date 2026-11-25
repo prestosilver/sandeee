@@ -88,3 +88,18 @@ pub fn expand(parent: Rect, border: f32) Rect {
         .h = parent.h + 2 * border,
     };
 }
+
+pub fn fromCfg(value: anytype) Rect {
+    return .{
+        .x = if (@hasField(@TypeOf(value), "x"))
+            value.x
+        else
+            0.0,
+        .y = if (@hasField(@TypeOf(value), "y"))
+            value.y
+        else
+            0.0,
+        .w = value.w,
+        .h = value.h,
+    };
+}

@@ -25,7 +25,7 @@ const Size = ui.Element.Size;
 const Button = @This();
 
 base: Element,
-label: []const u8,
+label: []const u8 = "",
 icon: ?Sprite = null,
 style: enum { filled, outlined, text, icon } = .filled,
 gap: f32 = 6,
@@ -37,6 +37,12 @@ bg_current: Color = .white,
 fg_current: Color = .white,
 
 pub const FOCUSABLE: bool = true;
+
+pub fn init(self: *Button, context: *ui.Context, name: []const u8) void {
+    self.* = .{
+        .base = .init(context, name, ui.Button, .{}),
+    };
+}
 
 pub fn measure(element: *const Element, _: Size) Size {
     const self: *const Button = @fieldParentPtr("base", element);

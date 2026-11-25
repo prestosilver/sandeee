@@ -31,7 +31,7 @@ cursor: usize = 0,
 sel_start: ?usize = 0,
 sel_end: usize = 0,
 
-placeholder: []const u8,
+placeholder: []const u8 = "",
 
 border_width: f32 = 2.0,
 
@@ -41,9 +41,17 @@ caret_timer: f32 = 0.0,
 caret_visible: bool = true,
 
 password: bool = false,
+password_show: bool = false,
 max_chars: i32 = INPUT_BUF_CAP,
 
 pub const FOCUSABLE: bool = true;
+
+pub fn init(self: *Input, context: *ui.Context, name: []const u8) void {
+    self.* = .{
+        .base = .init(context, name, ui.Input, .{}),
+        .input = .initBuffer(&self.input_buf),
+    };
+}
 
 pub fn draw(element: *Element) void {
     const self: *Input = @fieldParentPtr("base", element);
@@ -89,7 +97,6 @@ pub fn draw(element: *Element) void {
             }),
             .color = context.theme.colors.placeholder_text,
         }) catch unreachable;
-
         return;
     }
 
@@ -123,13 +130,20 @@ pub fn draw(element: *Element) void {
         }
     }
 
+    const chars: [INPUT_BUF_CAP]u8 = @splat('*');
+
+    const render_text = if (self.password and self.password_show)
+        chars[0..self.input.items.len]
+    else
+        self.input.items;
+
     const text_size = context.font.sizeText(.{
-        .text = self.input.items,
+        .text = render_text,
     });
 
     context.font.draw(.{
         .shader = context.font_shader,
-        .text = self.input.items,
+        .text = render_text,
         .color = context.theme.colors.surface_text,
         .pos = .add(.{
             .x = content_rect.x - self.scroll_x,

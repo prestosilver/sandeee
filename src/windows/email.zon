@@ -1,0 +1,78 @@
+.{
+    .kind = "Panel",
+
+    .direction = .column,
+    .content_align = .center,
+    .justify = .center,
+
+    .children = .{
+        .login = .{
+            .kind = "Panel",
+
+            .direction = .column,
+            .content_align = .center,
+            .justify = .center,
+
+            .children = .{
+                .logo = .{
+                    .kind = "Icon",
+
+                    .sprite = .{
+                        .atlas = "email-logo",
+                        .source = .{ .w = 1, .h = 1 },
+                        .size = .{ .x = 256, .y = 72 },
+                    },
+                },
+                .error_message = .{
+                    .kind = "Label",
+
+                    .padding = 5,
+                    .margin = 5,
+                    .min_size = .{ .y = 60 },
+                    .text = "",
+                    .color = .red,
+                },
+                .username = .{
+                    .kind = "Input",
+
+                    .padding = 5,
+                    .margin = 5,
+                    .min_size = .{ .x = 300 },
+
+                    .placeholder = "Username",
+                },
+                .password = .{
+                    .kind = "Input",
+
+                    .padding = 5,
+                    .margin = 5,
+                    .min_size = .{ .x = 300 },
+                    .password = true,
+
+                    .placeholder = "Password",
+                },
+                .submit = .{
+                    .kind = "Button",
+
+                    .padding = 5,
+                    .margin = 5,
+
+                    .label = "Login",
+                },
+            },
+        },
+        .list = .{
+            .kind = "Panel",
+
+            .visible = false,
+            .expand_w = true,
+            .expand_h = true,
+
+            .direction = .row,
+            .content_align = .center,
+            .justify = .center,
+
+            .children = .{},
+        },
+    },
+}

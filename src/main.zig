@@ -279,6 +279,10 @@ pub fn keyDown(event: input_events.EventKeyDown) !void {
         show_fps = !show_fps;
     }
 
+    if (event.key == glfw.KeyF10) {
+        ui.Context.debug = !ui.Context.debug;
+    }
+
     if (event.key == glfw.KeyF12 and event.mods & glfw.ModifierControl != 0) {
         const foo: ?*u32 = null;
         log.log.info("{}", foo.?);

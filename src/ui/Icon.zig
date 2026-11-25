@@ -20,7 +20,7 @@ const Context = ui.Context;
 const Element = ui.Element;
 const Size = ui.Element.Size;
 
-const Label = @This();
+const Icon = @This();
 
 base: Element,
 sprite: Sprite,
@@ -29,8 +29,18 @@ v_align: enum { top, center, bottom } = .top,
 
 pub const FOCUSABLE: bool = false;
 
+pub fn init(self: *Icon, context: *ui.Context, name: []const u8) void {
+    self.* = .{
+        .base = .init(context, name, ui.Icon, .{}),
+        .sprite = .blank(.{
+            .source = .{ .w = 1, .h = 1 },
+            .size = .{ .x = 16, .y = 16 },
+        }),
+    };
+}
+
 pub fn measure(element: *const Element, _: Size) Size {
-    const self: *const Label = @fieldParentPtr("base", element);
+    const self: *const Icon = @fieldParentPtr("base", element);
 
     return .{
         .w = self.sprite.data.size.x,
@@ -39,7 +49,7 @@ pub fn measure(element: *const Element, _: Size) Size {
 }
 
 pub fn draw(element: *Element) void {
-    const self: *Label = @fieldParentPtr("base", element);
+    const self: *Icon = @fieldParentPtr("base", element);
     const context = element.context;
 
     if (self.sprite.data.size.x == 0 or self.sprite.data.size.y == 0) return;

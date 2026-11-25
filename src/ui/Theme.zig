@@ -15,6 +15,7 @@ colors: struct {
     raised_hover: Color = .gray(0.7),
     raised_text: Color = .black,
     raised_disabled: Color = .gray(0.5),
+    raised_border: Color = .gray(0.5),
 
     lowered_bg: Color = .gray(0.5),
     lowered_text: Color = .black,

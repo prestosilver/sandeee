@@ -8,6 +8,7 @@ const events = @import("../events.zig");
 const math = @import("../math.zig");
 const util = @import("../util.zig");
 const data = @import("../data.zig");
+const ui = @import("../ui.zig");
 
 const Window = drawers.Window;
 const Sprite = drawers.Sprite;
@@ -46,6 +47,8 @@ pub const ExplorerData = struct {
     };
 
     const Self = @This();
+
+    ui_data: ui.Context.Wrapper(@import("explorer.zon")) = undefined,
 
     shader: *Shader,
     icons: [2]Sprite,
@@ -115,6 +118,12 @@ pub const ExplorerData = struct {
 
         self.bnds = bnds.*;
 
+        self.ui_data.context.font_shader = font_shader;
+        self.ui_data.context.font = font;
+
+        self.ui_data.context.arrange();
+        self.ui_data.context.draw(bnds.getCorner(.top_left));
+
         const shell_root = try self.shell.root.resolve();
 
         try props.setTitle(shell_root.name);
@@ -175,31 +184,31 @@ pub const ExplorerData = struct {
         props.scroll.?.maxy = y + 64 + font.size + font.size + props.scroll.?.value - bnds.h;
 
         // draw menubar
-        self.menubar.data.size.x = bnds.w;
-        try SpriteBatch.global.draw(Sprite, &self.menubar, self.shader, .{ .x = bnds.x, .y = bnds.y });
+        // self.menubar.data.size.x = bnds.w;
+        // try SpriteBatch.global.draw(Sprite, &self.menubar, self.shader, .{ .x = bnds.x, .y = bnds.y });
 
-        self.text_box[0].data.size.x = bnds.w - 36;
-        self.text_box[1].data.size.x = bnds.w - 40;
-        try SpriteBatch.global.draw(Sprite, &self.text_box[0], self.shader, .{ .x = bnds.x + 36, .y = bnds.y + 2 });
-        try SpriteBatch.global.draw(Sprite, &self.text_box[1], self.shader, .{ .x = bnds.x + 38, .y = bnds.y + 4 });
+        // self.text_box[0].data.size.x = bnds.w - 36;
+        // self.text_box[1].data.size.x = bnds.w - 40;
+        // try SpriteBatch.global.draw(Sprite, &self.text_box[0], self.shader, .{ .x = bnds.x + 36, .y = bnds.y + 2 });
+        // try SpriteBatch.global.draw(Sprite, &self.text_box[1], self.shader, .{ .x = bnds.x + 38, .y = bnds.y + 4 });
 
-        {
-            const old_scissor = SpriteBatch.global.scissor;
-            defer SpriteBatch.global.scissor = old_scissor;
+        // {
+        //     const old_scissor = SpriteBatch.global.scissor;
+        //     defer SpriteBatch.global.scissor = old_scissor;
 
-            SpriteBatch.global.scissor = .{ .x = bnds.x + 42, .y = bnds.y + 4, .w = bnds.w - 4 - 34, .h = 28 };
-            try font.draw(.{
-                .shader = font_shader,
-                .text = shell_root.name,
-                .pos = .{
-                    .x = bnds.x + 42,
-                    .y = bnds.y + 8,
-                },
-                .color = .black,
-            });
-        }
+        //     SpriteBatch.global.scissor = .{ .x = bnds.x + 42, .y = bnds.y + 4, .w = bnds.w - 4 - 34, .h = 28 };
+        //     try font.draw(.{
+        //         .shader = font_shader,
+        //         .text = shell_root.name,
+        //         .pos = .{
+        //             .x = bnds.x + 42,
+        //             .y = bnds.y + 8,
+        //         },
+        //         .color = .black,
+        //     });
+        // }
 
-        try SpriteBatch.global.draw(Sprite, &self.back_sprite, self.shader, .{ .x = bnds.x + 2, .y = bnds.y + 2 });
+        // try SpriteBatch.global.draw(Sprite, &self.back_sprite, self.shader, .{ .x = bnds.x + 2, .y = bnds.y + 2 });
     }
 
     pub fn deinit(self: *Self) void {
@@ -213,10 +222,24 @@ pub const ExplorerData = struct {
     }
 
     pub fn move(self: *Self, x: f32, y: f32) void {
+        self.ui_data.context.mouseMove(.{ .x = x, .y = y });
         self.mousepos = .{ .x = x, .y = y };
     }
 
+    pub fn moveResize(self: *Self, bounds: Rect) void {
+        self.ui_data.context.resize(.{
+            .x = @intFromFloat(bounds.w - 12),
+            .y = @intFromFloat(bounds.h - 40),
+        });
+    }
+
+    pub fn char(self: *Self, char_string: []const u8, _: i32) !void {
+        self.ui_data.context.textInput(char_string);
+    }
+
     pub fn click(self: *Self, _: Vec2, mousepos: Vec2, btn: i32, kind: events.input.ClickKind) !void {
+        self.ui_data.context.mouseClick(kind, btn);
+
         if (self.shell.vm != null) return;
         if (kind == .down or kind == .up) return;
 
@@ -226,11 +249,7 @@ pub const ExplorerData = struct {
             if ((Rect{ .w = 28, .h = 28 }).contains(mousepos) and
                 kind == .single and
                 btn == 0)
-            {
-                self.shell.root = shell_root.parent orelse .root;
-                try self.refresh();
-                self.selected = null;
-            }
+            {}
 
             return;
         }
@@ -298,7 +317,9 @@ pub const ExplorerData = struct {
         pub fn no(_: *align(@alignOf(Self)) const anyopaque) !void {}
     };
 
-    pub fn key(self: *Self, keycode: i32, _: i32, down: bool) !void {
+    pub fn key(self: *Self, keycode: i32, mods: i32, down: bool) !void {
+        self.ui_data.context.keyEvent(keycode, mods, down);
+
         if (self.shell.vm != null) return;
         if (!down) return;
 
@@ -325,15 +346,28 @@ pub const ExplorerData = struct {
                     });
                 }
             },
-            glfw.KeyBackspace => {
-                self.shell.root = shell_root.parent orelse .root;
-                try self.refresh();
-                self.selected = null;
-            },
+            glfw.KeyBackspace => try self.goBack(),
             else => {},
         }
     }
+
+    pub fn goBack(self: *Self) !void {
+        const shell_root = try self.shell.root.resolve();
+
+        self.shell.root = shell_root.parent orelse .root;
+        try self.refresh();
+        self.selected = null;
+    }
 };
+
+fn onBackClick(_: *ui.Element, _: *ui.Context.Event, userdata: *anyopaque) bool {
+    const self: *ExplorerData = @ptrCast(@alignCast(userdata));
+    self.goBack() catch unreachable;
+
+    log.info("Fdsa", .{});
+
+    return true;
+}
 
 pub fn init(shader: *Shader) !Window.Data.WindowContents {
     const self = try allocator.create(ExplorerData);
@@ -372,6 +406,15 @@ pub fn init(shader: *Shader) !Window.Data.WindowContents {
             .vm = null,
         },
     };
+    self.ui_data.init(
+        &SpriteBatch.global,
+        shader,
+        undefined,
+        undefined,
+        .{ .x = 600, .y = 350 },
+    );
+    try self.ui_data.getElem("$").onEvent(.resize, ui.Element.Handlers.resizeWithMax, undefined);
+    try self.ui_data.getElem("$/menubar/back").onEvent(.mouse_click, onBackClick, self);
 
     for (self.icons, 0..) |_, idx| {
         const i = @as(f32, @floatFromInt(idx));

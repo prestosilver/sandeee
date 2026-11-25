@@ -14,12 +14,15 @@
         },
         .label = .{
             .kind = "Label",
+            .padding = .{
+                .left = 20,
+            },
             .text =
-            \\  %B Open %E%E%EMail to get started
+            \\%B Open %E%E%EMail to get started
             \\
-            \\  %B You can open Xplore anytime for help
+            \\%B You can open Xplore anytime for help
             \\
-            \\  %B Remember %E%E%E is monitoring your activity
+            \\%B Remember %E%E%E is monitoring your activity
             ,
         },
         .spacer = .{
@@ -41,7 +44,7 @@
                 .version = .{
                     .kind = "Label",
 
-                    .text = "%%VERSION_TEXT%%",
+                    .text = "%%SANDEEE_VERSION_TEXT%%",
                 },
             },
         },

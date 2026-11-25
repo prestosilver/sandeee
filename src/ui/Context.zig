@@ -1,6 +1,7 @@
 const std = @import("std");
 const glfw = @import("glfw");
 
+const sandeee_data = @import("../data.zig");
 const drawers = @import("../drawers.zig");
 const events = @import("../events.zig");
 const math = @import("../math.zig");
@@ -12,6 +13,7 @@ const Element = ui.Element;
 const Theme = ui.Theme;
 
 const SpriteBatch = util.SpriteBatch;
+const Texture = util.Texture;
 const Shader = util.Shader;
 const Font = util.Font;
 const log = util.log;
@@ -137,6 +139,8 @@ animations: std.SinglyLinkedList = .{},
 // timing
 last_tick: u32 = 0,
 delta_ms: f32 = 0,
+
+pub var debug = false;
 
 pub fn pushClip(self: *Context, clip: Rect) void {
     const intersection: Rect = if (self.sprite_batch.scissor) |scissor| blk: {
@@ -566,6 +570,23 @@ fn getFieldTypes(comptime cfg: anytype) [getWrapperItems(cfg)]type {
 }
 
 fn toValue(comptime T: type, comptime value: anytype) T {
+    if (T == []const u8) {
+        return comptime &sandeee_data.strings.unescapeEEEch(value);
+    }
+
+    if (T == ?Sprite or T == Sprite) {
+        const size = toValue(Vec2, value.size);
+        const source = toValue(Rect, value.source);
+
+        if (@hasField(@TypeOf(value), "atlas"))
+            return .atlas(value.atlas, .{
+                .size = size,
+                .source = source,
+            })
+        else
+            @compileError("Unknown texture type" ++ std.fmt.comptimePrint("{any}", .{value}));
+    }
+
     if ((@typeInfo(T) == .@"struct" or @typeInfo(T) == .@"union" or @typeInfo(T) == .@"enum") and @hasDecl(T, "fromCfg"))
         return .fromCfg(value);
 
@@ -631,6 +652,13 @@ pub fn Wrapper(comptime cfg: anytype) type {
         elems: DataType,
 
         const Self = @This();
+
+        pub fn getChild(
+            self: *Self,
+            comptime name: []const u8,
+        ) *@TypeOf(@field(self.elems, name)) {
+            return &@field(self.elems, name);
+        }
 
         pub fn getElem(self: *Self, comptime name: []const u8) *Element {
             return &@field(self.elems, name).base;

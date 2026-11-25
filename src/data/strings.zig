@@ -178,6 +178,112 @@ const REPLACEMENT_TABLE = [_]CharReplacement{
     .{ .eeech = "\n", .ansi = "\n\r\x1b[0K", .unicode = "\n" },
 };
 
+fn getUnescapedLen(comptime value: []const u8) usize {
+    comptime var state: enum { default, escape, long_escape, long_escape_pc } = .default;
+    comptime var long_start: usize = 0;
+    comptime var len: usize = 0;
+    inline for (value, 0..) |ch, idx| {
+        switch (state) {
+            .default => {
+                if (ch == '%') {
+                    state = .escape;
+                } else len += 1;
+            },
+            .escape => {
+                switch (ch) {
+                    'E' => {
+                        len += 1;
+                        state = .default;
+                    },
+                    'B' => {
+                        len += 1;
+                        state = .default;
+                    },
+                    '%' => {
+                        state = .long_escape;
+                        long_start = idx + 1;
+                    },
+                    else => @compileError("unknwon escape " ++ .{ch}),
+                }
+            },
+            .long_escape => {
+                if (ch == '%') {
+                    state = .long_escape_pc;
+                }
+            },
+
+            .long_escape_pc => {
+                if (ch == '%') {
+                    len += @field(@This(), value[long_start .. idx - 1]).len;
+                    state = .default;
+                } else @compileError("Stray % in " ++ value ++ "'");
+            },
+        }
+    }
+
+    return len;
+}
+
+pub fn unescapeEEEch(comptime value: []const u8) [getUnescapedLen(value)]u8 {
+    var result: [getUnescapedLen(value)]u8 = undefined;
+    comptime var state: enum { default, escape, long_escape, long_escape_pc } = .default;
+    comptime var long_start: usize = 0;
+    comptime var out_idx: usize = 0;
+    inline for (value, 0..) |ch, idx| {
+        switch (state) {
+            .default => {
+                if (ch == '%') {
+                    state = .escape;
+                } else {
+                    result[out_idx] = ch;
+                    out_idx += 1;
+                }
+            },
+            .escape => {
+                switch (ch) {
+                    'E' => {
+                        result[out_idx] = E[0];
+                        out_idx += 1;
+                        state = .default;
+                    },
+                    'B' => {
+                        result[out_idx] = BULLET[0];
+                        out_idx += 1;
+                        state = .default;
+                    },
+                    '%' => {
+                        state = .long_escape;
+                        long_start = idx + 1;
+                    },
+                    else => @compileError("unknwon escape " ++ .{ch}),
+                }
+            },
+            .long_escape => {
+                if (ch == '%') {
+                    state = .long_escape_pc;
+                }
+            },
+
+            .long_escape_pc => {
+                if (ch == '%') {
+                    inline for (@field(@This(), value[long_start .. idx - 1])) |adds| {
+                        result[out_idx] = adds;
+                        out_idx += 1;
+                    }
+                    state = .default;
+                } else @compileError("Stray % in " ++ value ++ "'");
+            },
+        }
+    }
+
+    return result;
+}
+
+test "unescape" {
+    const in = "Sand%E%E%E";
+    try std.testing.expectEqualStrings("Sand" ++ EEE, &unescapeEEEch(in));
+}
+
 pub fn encode(
     input: []const u8,
     comptime input_kind: CharReplacement.StringKind,

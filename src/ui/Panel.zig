@@ -28,7 +28,6 @@ color: Color = .gray(0.75),
 
 border_radius: f32 = 0,
 border_width: f32 = 0,
-border_color: Color = .black,
 
 has_shadow: bool = false,
 
@@ -256,4 +255,8 @@ pub fn draw(element: *Element) void {
     if (content_rect.w <= 0 or content_rect.h <= 0) return;
 
     context.drawRectangle(content_rect, self.color);
+
+    if (self.border_width > 0) {
+        context.drawRectangleOutline(content_rect.expand(self.border_width), self.border_width, context.theme.colors.raised_border);
+    }
 }

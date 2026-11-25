@@ -80,3 +80,16 @@ pub fn setAngle(a: Vec2, angle: f32) f32 {
 pub fn toVec3(self: Vec2) Vec3 {
     return .{ .x = self.x, .y = self.y };
 }
+
+pub fn fromCfg(value: anytype) Vec2 {
+    return .{
+        .x = if (@hasField(@TypeOf(value), "x"))
+            value.x
+        else
+            0.0,
+        .y = if (@hasField(@TypeOf(value), "y"))
+            value.y
+        else
+            0.0,
+    };
+}

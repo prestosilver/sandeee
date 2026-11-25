@@ -46,21 +46,7 @@ const EmailData = struct {
 
     const LoginInput = enum { username, password };
 
-    ui_context: ui.Context,
-    ui_root: ui.Panel,
-
-    ui_login_logo: ui.Icon,
-    ui_login_root: ui.Panel,
-    ui_login_error: ui.Label,
-    ui_login_submit: ui.Button,
-    ui_login_username: ui.Input,
-    ui_login_password: ui.Input,
-
-    ui_list_root: ui.Panel,
-    ui_list_scroll: ui.Scroll,
-    ui_list_scroll_root: ui.Panel,
-
-    ui_list_text: ui.Label,
+    ui_data: ui.Context.Wrapper(@import("email.zon")) = undefined,
 
     backbg: Sprite,
     reply: Sprite,
@@ -86,13 +72,13 @@ const EmailData = struct {
     pub fn draw(self: *Self, font_shader: *Shader, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
         self.bnds = bnds.*;
 
-        self.ui_context.font_shader = font_shader;
-        self.ui_context.font = font;
+        self.ui_data.context.font_shader = font_shader;
+        self.ui_data.context.font = font;
 
         props.clear_color = .gray(0.75);
 
-        self.ui_context.arrange();
-        self.ui_context.draw(bnds.getCorner(.top_left));
+        self.ui_data.context.arrange();
+        self.ui_data.context.draw(bnds.getCorner(.top_left));
 
         // if (self.login == null) {
         //     return;
@@ -277,23 +263,7 @@ const EmailData = struct {
     }
 
     pub fn key(self: *Self, keycode: i32, mods: i32, down: bool) !void {
-        self.ui_context.keyEvent(keycode, mods, down);
-
-        // if (!down) return;
-
-        // if (self.login == null)
-        //     return;
-
-        // if (keycode == glfw.KeyR) {
-        //     if (self.viewing) |viewing| {
-        //         for (viewing.condition) |condition| {
-        //             if (condition != .submit_contains and condition != .submit_runs and condition != .submit_lib) return;
-
-        //             try self.submitFile();
-        //             return;
-        //         }
-        //     }
-        // }
+        self.ui_data.context.keyEvent(keycode, mods, down);
     }
 
     // TODO: reimplement old
@@ -498,130 +468,58 @@ const EmailData = struct {
     }
 
     pub fn onLogin(self: *Self) void {
-        for (data.email.LOGINS) |login| {
-            if (std.mem.eql(u8, self.ui_login_username.input.items, login.user)) {
-                if (std.mem.eql(u8, self.ui_login_password.input.items, login.password)) {
+        const username_box: *ui.Input = self.ui_data.getChild("$/login/username");
+        const password_box: *ui.Input = self.ui_data.getChild("$/login/password");
+        const error_message: *ui.Label = self.ui_data.getChild("$/login/error_message");
+
+        const username = username_box.input.items;
+        const password = password_box.input.items;
+
+        inline for (data.email.LOGINS) |login| {
+            if (std.mem.eql(u8, username, login.user)) {
+                if (std.mem.eql(u8, password, login.password)) {
                     self.login = login.user;
-                    self.ui_login_error.setText("");
+                    error_message.setText("");
+
                     log.debug("Logged into email as `{s}`", .{login.user});
-                    self.ui_login_root.base.setVisible(false);
-                    self.ui_list_root.base.setVisible(true);
+
+                    // show email list
+                    self.ui_data.getElem("$/login").setVisible(false);
+                    self.ui_data.getElem("$/list").setVisible(true);
                 } else {
-                    self.ui_login_error.setText("Invalid Password");
+                    error_message.setText("Invalid Password");
                 }
 
                 break;
             }
         } else {
-            std.log.info("Email does not exist: `{s}`", .{self.ui_login_username.input.items});
-            self.ui_login_error.setText("Account dosent exist");
+            std.log.info("Email does not exist: `{s}`", .{username});
+
+            error_message.setText("Account dosent exist");
         }
     }
 
-    pub fn click(self: *Self, size: Vec2, mousepos: Vec2, btn: i32, kind: ClickKind) !void {
-        self.ui_context.mouseClick(kind, btn);
-
-        _ = size;
-        _ = mousepos;
-
-        // if (kind == .down or kind == .up) return;
-
-        // if (self.login == null)
-        //     return;
-
-        // switch (btn) {
-        //     0 => {
-        //         if (self.viewing) |_| {
-        //             if (kind == .single) {
-        //                 const reply_bnds = Rect{ .x = 104, .w = 32, .h = 32 };
-        //                 if (reply_bnds.contains(mousepos)) {
-        //                     try self.submitFile();
-        //                 }
-
-        //                 const back_bnds = Rect{ .x = 144, .w = 32, .h = 32 };
-        //                 if (back_bnds.contains(mousepos)) {
-        //                     self.viewing = null;
-        //                     return;
-        //                 }
-        //             }
-        //         }
-
-        //         const cont_bnds = Rect{ .x = 102, .w = size.x - 102, .h = size.y };
-        //         if (cont_bnds.contains(mousepos)) {
-        //             if (self.viewing != null) return;
-
-        //             var y: i32 = 2 - @as(i32, @intFromFloat(self.offset.*));
-
-        //             for (mail.EmailManager.instance.emails.items) |*email| {
-        //                 if (std.mem.eql(u8, email.from, self.login.?)) {
-        //                     if (self.box != mail.EmailManager.instance.boxes.items.len - 1) continue;
-        //                 } else if (email.box != self.box) continue;
-
-        //                 if (builtin.mode != .debug) {
-        //                     if (!mail.EmailManager.instance.getEmailVisible(email, self.login.?)) continue;
-        //                 }
-
-        //                 const bnds = Rect{
-        //                     .x = 102,
-        //                     .y = @as(f32, @floatFromInt(y)),
-        //                     .w = size.x - 102,
-        //                     .h = self.rowsize,
-        //                 };
-
-        //                 y += @intFromFloat(self.rowsize);
-
-        //                 if (bnds.contains(mousepos)) {
-        //                     if (kind == .double) {
-        //                         try mail.EmailManager.instance.viewEmail(email);
-        //                         self.selected = null;
-        //                         self.viewing = email;
-        //                         self.scroll_top = true;
-        //                     } else if (kind == .single) {
-        //                         self.selected = email;
-        //                     }
-        //                 }
-        //             }
-        //         } else {
-        //             const bnds = Rect{ .w = 102, .h = size.y };
-        //             if (bnds.contains(mousepos)) {
-        //                 const id = mousepos.y / 24.0;
-
-        //                 self.box = @as(u8, @intCast(@as(i32, @intFromFloat(id + 0.5))));
-
-        //                 self.viewing = null;
-        //                 self.scroll_top = true;
-
-        //                 if (kind == .single) {
-        //                     if (self.box < 0) {
-        //                         self.box = 0;
-        //                     } else if (self.box > mail.EmailManager.instance.boxes.items.len - 1) {
-        //                         self.box = mail.EmailManager.instance.boxes.items.len - 1;
-        //                     }
-        //                 }
-        //             }
-        //         }
-        //     },
-        //     else => {},
-        // }
+    pub fn click(self: *Self, _: Vec2, _: Vec2, btn: i32, kind: ClickKind) !void {
+        self.ui_data.context.mouseClick(kind, btn);
     }
 
     pub fn scroll(self: *Self, x: f32, y: f32) void {
-        self.ui_context.mouseWheel(.{ .x = x, .y = y });
+        self.ui_data.context.mouseWheel(.{ .x = x, .y = y });
     }
 
     pub fn move(self: *Self, x: f32, y: f32) void {
-        self.ui_context.mouseMove(.{ .x = x, .y = y });
+        self.ui_data.context.mouseMove(.{ .x = x, .y = y });
     }
 
     pub fn moveResize(self: *Self, bounds: Rect) void {
-        self.ui_context.resize(.{
+        self.ui_data.context.resize(.{
             .x = @intFromFloat(bounds.w - 12),
             .y = @intFromFloat(bounds.h - 40),
         });
     }
 
     pub fn char(self: *Self, char_string: []const u8, _: i32) !void {
-        self.ui_context.textInput(char_string);
+        self.ui_data.context.textInput(char_string);
     }
 
     pub fn deinit(self: *Self) void {
@@ -641,110 +539,35 @@ pub fn init(shader: *Shader) !Window.Data.WindowContents {
     const self = try allocator.create(EmailData);
 
     self.* = .{
-        .ui_root = .{
-            .base = .init(&self.ui_context, "root", ui.Panel, .{
-                .desired_size = .{ .w = 600, .h = 400 },
-            }),
-            .flags = .{
-                .direction = .column,
-                .content_align = .center,
-                .wrap = true,
-                .justify = .center,
-            },
-        },
-        .ui_login_root = .{
-            .base = .init(&self.ui_context, "login_root", ui.Panel, .{}),
-            .flags = .{
-                .direction = .column,
-                .content_align = .center,
-                .wrap = true,
-                .justify = .center,
-            },
-        },
-        .ui_login_logo = .{
-            .base = .init(&self.ui_context, "logo", ui.Icon, .{}),
-            .sprite = .atlas("email-logo", .{
-                .source = .{ .w = 1, .h = 1 },
-                .size = .{ .x = 256, .y = 72 },
-            }),
-        },
-        .ui_login_error = .{
-            .base = .init(&self.ui_context, "error", ui.Label, .{
-                .padding = .all(5),
-                .margin = .all(5),
-                .min_size = .{ .y = 60 },
-            }),
-            .text = "",
-            .color = .red,
-        },
-        .ui_login_username = .{
-            .base = .init(&self.ui_context, "username", ui.Input, .{
-                .padding = .all(5),
-                .margin = .all(5),
-                .min_size = .{ .x = 300 },
-            }),
-            .placeholder = "username",
-            .input = .initBuffer(&self.ui_login_username.input_buf),
-        },
-        .ui_login_password = .{
-            .base = .init(&self.ui_context, "password", ui.Input, .{
-                .padding = .all(5),
-                .margin = .all(5),
-                .min_size = .{ .x = 300 },
-            }),
-            .password = true,
-            .placeholder = "password",
-            .input = .initBuffer(&self.ui_login_password.input_buf),
-        },
-        .ui_login_submit = .{
-            .base = .init(&self.ui_context, "submit", ui.Button, .{
-                .padding = .all(5),
-                .margin = .all(5),
-            }),
-            .label = "Login",
-        },
-        .ui_list_root = .{
-            .base = .init(&self.ui_context, "list_root", ui.Panel, .{
-                .visible = false,
-                .expand_w = true,
-                .expand_h = true,
-            }),
-            .flags = .{
-                .direction = .row,
-                .content_align = .center,
-                .wrap = true,
-                .justify = .center,
-            },
-        },
-        .ui_list_scroll = .{
-            .base = .init(&self.ui_context, "scroll", ui.Scroll, .{
-                .expand_w = true,
-                .expand_h = true,
-            }),
-            .flags = .{},
-        },
-        .ui_list_scroll_root = .{
-            .base = .init(&self.ui_context, "list_root", ui.Panel, .{}),
-            .flags = .{},
-        },
-        .ui_list_text = .{
-            .base = .init(&self.ui_context, "error", ui.Label, .{
-                .padding = .all(5),
-                .margin = .all(5),
-                .min_size = .{ .y = 600 },
-            }),
-            .text = "Test",
-            .color = .red,
-        },
-        .ui_context = .{
-            .sprite_batch = &SpriteBatch.global,
-            .shader = shader,
-            .font = undefined,
-            .font_shader = undefined,
-            .window_size = .{ .x = 640, .y = 480 },
-            .clip_stack = .initBuffer(&self.ui_context.clip_stack_buf),
-            .root = &self.ui_root.base,
-        },
+        // .ui_list_scroll = .{
+        //     .base = .init(&self.ui_context, "scroll", ui.Scroll, .{
+        //         .expand_w = true,
+        //         .expand_h = true,
+        //     }),
+        //     .flags = .{},
+        // },
+        // .ui_list_scroll_root = .{
+        //     .base = .init(&self.ui_context, "list_root", ui.Panel, .{}),
+        //     .flags = .{},
+        // },
+        // .ui_list_text = .{
+        //     .base = .init(&self.ui_context, "error", ui.Label, .{
+        //         .padding = .all(5),
+        //         .margin = .all(5),
+        //         .min_size = .{ .y = 600 },
+        //     }),
+        //     .text = "Test",
+        //     .color = .red,
+        // },
+        // .ui_context = .{
+        //     .sprite_batch = &SpriteBatch.global,
+        //     .shader = shader,
+        //     .font = undefined,
+        //     .font_shader = undefined,
+        //     .window_size = .{ .x = 640, .y = 480 },
+        //     .clip_stack = .initBuffer(&self.ui_context.clip_stack_buf),
+        //     .root = &self.ui_root.base,
+        // },
         .divx = .atlas("ui", .{
             .source = .{ .x = 2.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
             .size = .{ .x = 2 },
@@ -793,34 +616,19 @@ pub fn init(shader: *Shader) !Window.Data.WindowContents {
         },
         .shader = shader,
     };
+    self.ui_data.init(
+        &SpriteBatch.global,
+        shader,
+        undefined,
+        undefined,
+        .{ .x = 600, .y = 350 },
+    );
 
-    try self.ui_root.base.onEvent(.resize, ui.Element.Handlers.resizeWithMax, undefined);
-    try self.ui_login_submit.base.onEvent(.mouse_click, clickLogin, self);
+    try self.ui_data.getElem("$").onEvent(.resize, ui.Element.Handlers.resizeWithMax, undefined);
+    try self.ui_data.getElem("$/login/submit").onEvent(.mouse_click, clickLogin, self);
 
-    try self.ui_login_username.base.onEvent(.submit, clickLogin, self);
-    try self.ui_login_password.base.onEvent(.submit, clickLogin, self);
-
-    self.ui_root.base.addChild(&self.ui_login_root.base);
-    self.ui_root.base.addChild(&self.ui_list_root.base);
-
-    self.ui_login_root.base.addChild(&self.ui_login_logo.base);
-    self.ui_login_root.base.addChild(&self.ui_login_error.base);
-    self.ui_login_root.base.addChild(&self.ui_login_username.base);
-    self.ui_login_root.base.addChild(&self.ui_login_password.base);
-    self.ui_login_root.base.addChild(&self.ui_login_submit.base);
-
-    self.ui_list_root.base.addChild(&self.ui_list_scroll.base);
-    self.ui_list_scroll.content = &self.ui_list_scroll_root.base;
-
-    self.ui_list_scroll_root.base.addChild(&self.ui_list_text.base);
-
-    // self.ui_root.base.addChild(&self.ui_scroll.base);
-    // self.ui_scroll.content = &self.ui_login_root.base;
-
-    // self.ui_login_root.base.addChild(&self.ui_login_logo.base);
-    // self.ui_login_root.base.addChild(&self.ui_username.base);
-    // self.ui_login_root.base.addChild(&self.ui_password.base);
-    // self.ui_login_root.base.addChild(&self.ui_submit_button.base);
+    try self.ui_data.getElem("$/login/username").onEvent(.submit, clickLogin, self);
+    try self.ui_data.getElem("$/login/password").onEvent(.submit, clickLogin, self);
 
     return Window.Data.WindowContents.init(self, "email", strings.EEE ++ "Mail", .gray(0.75));
 }
