@@ -23,7 +23,7 @@ These are fixes for behaviours that are implemented wrong.
 - [X] Web slighty cuts off paragraphs
 - [X] Wth is up with popups!!
 - [X] ~~Disks files are unordered everywhere, sort on save~~ Fixed with new system
-- [X] ~~Crash dosent save sometimes~~ Fixed with new system
+- [X] ~~Crash doesnt save sometimes~~ Fixed with new system
 - [ ] Windows get mouse move event when covered.
 - [ ] Wordwrap in console
 - [ ] VMS don't stop on crash, meaning they can lag the crash state.
@@ -178,7 +178,7 @@ These are tasks that only affect the codebase.
     - [X] Fix paths
     - [ ] rename /alpha to /nightly for consistency
 - [ ] zig test should check www for dead links
-- [ ] zig test should check that browser dosent immediately crash
+- [ ] zig test should check that browser doesnt immediately crash
 - [ ] Add consistent id+iota type utility
 - [ ] Rework popups to be owned by windows instead of state
 - [ ] Cleanup web building

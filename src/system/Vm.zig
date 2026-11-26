@@ -444,7 +444,7 @@ pub fn runOp(self: *Vm, op: Operation) VmError!void {
                                         return;
                                     }
 
-                                    log.warn("Debug password dosent match {s}", .{dbg_pass});
+                                    log.warn("Debug password doesnt match {s}", .{dbg_pass});
 
                                     return error.InvalidPassword;
                                 },

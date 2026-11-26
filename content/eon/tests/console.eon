@@ -35,7 +35,7 @@ fn main() {
     
     print("\nUNDO\n");
     print("Itb\x08 wo\x08orks!\n");
-    print("This dosent work");
+    print("This doesnt work");
     print("\rIt works!\n");
     
     return 0;

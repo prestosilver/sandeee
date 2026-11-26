@@ -5,7 +5,7 @@
 <!-- markdownlint-disable MD028 -->
 
 > [!NOTE]
-> To emphasise the "Stuck in time" feel of SandEEE no character developments will occur at all. This does not mean the story dosent develop, just that only software, and corperations can develop, not personalities.
+> To emphasise the "Stuck in time" feel of SandEEE no character developments will occur at all. This does not mean the story doesnt develop, just that only software, and corperations can develop, not personalities.
 
 > [!NOTE]
 > SandEEE is being super conservative on character counts, this keeps eee feeling like a family, and character interactions easy to maintain.

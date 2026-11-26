@@ -1048,7 +1048,7 @@ pub fn runGame() !void {
 
             try state.refresh();
 
-            // Make sure this dosent run on release, a print every frame problaby has overhead
+            // Make sure this doesnt run on release, a print every frame problaby has overhead
             if (builtin.mode == .debug) {
                 const counter = struct {
                     var idx: usize = 0;

@@ -495,7 +495,7 @@ const EmailData = struct {
         } else {
             std.log.info("Email does not exist: `{s}`", .{username});
 
-            error_message.setText("Account dosent exist");
+            error_message.setText("Account doesnt exist");
         }
     }
 

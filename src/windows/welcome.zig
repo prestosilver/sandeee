@@ -95,6 +95,7 @@ fn clickDisable(_: *ui.Element, ev: *ui.Context.Event, _: *anyopaque) bool {
 pub fn init(shader: *Shader) !Window.Data.WindowContents {
     const self = try allocator.create(WelcomeData);
 
+    // TODO: undefined here is kinda annoying, should feed fonts in through the main
     self.* = .{};
     self.ui_data.init(
         &SpriteBatch.global,
@@ -104,8 +105,8 @@ pub fn init(shader: *Shader) !Window.Data.WindowContents {
         .{ .x = 600, .y = 350 },
     );
 
-    try self.ui_data.getElem("$").onEvent(.resize, ui.Element.Handlers.resizeWithMax, undefined);
-    try self.ui_data.getElem("$/bottom/check").onEvent(.change, clickDisable, undefined);
+    try self.ui_data.getElem("$").onEvent(.resize, ui.Element.Handlers.resizeWithMax, &.{});
+    try self.ui_data.getElem("$/bottom/check").onEvent(.change, clickDisable, self);
 
     var result = try Window.Data.WindowContents.init(self, "Welcome", "Welcome To Sand" ++ strings.EEE ++ if (options.is_demo) " (trial)" else "", .gray(0.75));
     result.props.size.min = .{ .x = 600, .y = 350 };

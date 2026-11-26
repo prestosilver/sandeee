@@ -71,7 +71,7 @@ fn TablePut(table, key, value) {
     while (true) {
         if (entry.TableEntry:key == key) {
             entry.TableEntry:value = value;
-            // normally entry shouldnt be valid but since its the last element this dosent effect offsets.
+            // normally entry shouldnt be valid but since its the last element this doesnt effect offsets.
 
             return 0;
         }
