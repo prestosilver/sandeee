@@ -29,6 +29,7 @@
 |[pros_cons.md](../docs/pros_cons.md)|Analysis of the pros and cons of large features.|
 |[horizontal.md](../docs/horizontal.md)|The plan to get from vertical to horizontal slice.|
 |[release_checklist.md](../docs/release_checklist.md)|A checklist that must be completed on release.|
+|[journal.md](../docs/journal.md)|A small journal for SandEEE thoughts|
 
 ## Presentations
 
