@@ -1157,34 +1157,34 @@ pub fn renderFrame(path: []const u8, shader: *Shader, font: *Font) ![640 * 480]u
     var self: WebData = .{
         .highlight = .atlas("ui", .{
             .source = .{ .x = 3.0 / 8.0, .y = 4.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .x = 2, .y = 28 },
+            .size = .{ .w = 2, .h = 28 },
         }),
         .menubar = .atlas("ui", .{
             .source = .{ .x = 4.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 4.0 / 8.0 },
-            .size = .{ .y = 40 },
+            .size = .{ .h = 40 },
         }),
         .white_box = .atlas("white", .{
             .source = .{ .x = 0.0, .y = 0.0, .w = 1.0, .h = 1.0 },
-            .size = .{ .x = 1, .y = 1 },
+            .size = .{ .w = 1, .h = 1 },
         }),
         .text_box = .{
             .atlas("ui", .{
                 .source = .{ .x = 2.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 2, .y = 32 },
+                .size = .{ .w = 2, .h = 32 },
             }),
             .atlas("ui", .{
                 .source = .{ .x = 3.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 2, .y = 28 },
+                .size = .{ .w = 2, .h = 28 },
             }),
         },
         .icons = .{
             .atlas("icons", .{
                 .source = .{ .x = 3.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 32, .y = 32 },
+                .size = .{ .w = 32, .h = 32 },
             }),
             .atlas("icons", .{
                 .source = .{ .x = 4.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 32, .y = 32 },
+                .size = .{ .w = 32, .h = 32 },
             }),
         },
         .path = Url.parse(path) catch |err| {
@@ -1262,7 +1262,7 @@ pub fn renderFrame(path: []const u8, shader: *Shader, font: *Font) ![640 * 480]u
         defer graphics.Context.makeNotCurrent();
 
         const size = graphics.Context.instance.size;
-        defer graphics.Context.resize(@intFromFloat(size.x), @intFromFloat(size.y));
+        defer graphics.Context.resize(@intFromFloat(size.w), @intFromFloat(size.h));
         graphics.Context.resize(640, 480);
 
         SpriteBatch.global.render() catch |err| {

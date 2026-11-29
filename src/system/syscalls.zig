@@ -8,6 +8,7 @@ const system = @import("../system.zig");
 const util = @import("../util.zig");
 const windows = @import("../windows.zig");
 
+const ShaderManager = util.ShaderManager;
 const log = util.log;
 const Font = util.Font;
 
@@ -686,7 +687,7 @@ fn sysSteam(self: *Vm) VmError!void {
             const window_path = try std.mem.concat(self.allocator, u8, &.{ "//:", folder.name, "index.edf" });
             defer self.allocator.free(window_path);
 
-            var window_frame = try windows.web.renderFrame(window_path, system.Shell.shader, system.Shell.font_shader, main_font);
+            var window_frame = try windows.web.renderFrame(window_path, ShaderManager.get("base").?, main_font);
 
             var image = zigimg.Image.fromRawPixelsOwned(640, 480, @ptrCast(&window_frame), .rgba32) catch |err| {
                 log.warn("failed to create image {}", .{err});
