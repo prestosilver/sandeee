@@ -38,12 +38,13 @@ pub fn load(self: *const Self) !void {
             self.output.* = try .initMem(m);
         },
     }
-
-    log.debug("Loaded font {s}", .{self.name});
 }
 
 pub fn unload(self: *const Self) void {
     // deinit font
     self.output.deinit();
-    log.debug("Unloaded font {s}", .{self.name});
+}
+
+pub fn format(self: Self, writer: anytype) !void {
+    try writer.print("font '{s}'", .{self.name});
 }

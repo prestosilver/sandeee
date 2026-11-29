@@ -13,6 +13,7 @@ const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
 const Rect = math.Rect;
 
+const ShaderManager = util.ShaderManager;
 const SpriteBatch = util.SpriteBatch;
 const VertArray = util.VertArray;
 const Shader = util.Shader;
@@ -21,8 +22,6 @@ const allocator = util.allocator;
 const graphics = util.Graphics;
 
 pub const PopupData = struct {
-    pub var popup_shader: *Shader = undefined;
-
     const TOTAL_SPRITES: f32 = 9.0;
     const TEX_SIZE: f32 = 32;
 
@@ -41,7 +40,7 @@ pub const PopupData = struct {
         };
 
         const VTable = struct {
-            draw: *const fn (*anyopaque, *Shader, bnds: Rect, font: *Font) DrawError!void,
+            draw: *const fn (*anyopaque, bnds: Rect, font: *Font) DrawError!void,
             key: *const fn (*anyopaque, i32, i32, bool) events.input.EventKeyDown.Error!void,
             char: *const fn (*anyopaque, []const u8, i32) events.input.EventKeyChar.Error!void,
             click: *const fn (*anyopaque, Vec2) events.input.EventMouseClick.Error!void,
@@ -51,8 +50,8 @@ pub const PopupData = struct {
         ptr: *anyopaque,
         vtable: *const VTable,
 
-        pub fn draw(self: *Self, shader: *Shader, bnds: Rect, font: *Font) !void {
-            return self.vtable.draw(self.ptr, shader, bnds, font);
+        pub fn draw(self: *Self, bnds: Rect, font: *Font) !void {
+            return self.vtable.draw(self.ptr, bnds, font);
         }
 
         pub fn char(self: *Self, keycode: []const u8, mods: i32) !void {
@@ -81,10 +80,10 @@ pub const PopupData = struct {
             const child_t = ptr_info.pointer.child;
 
             const gen = struct {
-                fn drawImpl(pointer: *anyopaque, shader: *Shader, bnds: Rect, font: *Font) !void {
+                fn drawImpl(pointer: *anyopaque, bnds: Rect, font: *Font) !void {
                     const self: Ptr = @ptrCast(@alignCast(pointer));
 
-                    return @call(.always_inline, ptr_info.pointer.child.draw, .{ self, shader, bnds, font });
+                    return @call(.always_inline, ptr_info.pointer.child.draw, .{ self, bnds, font });
                 }
 
                 fn keyImpl(pointer: *anyopaque, keycode: c_int, mods: c_int, down: bool) !void {
@@ -138,9 +137,8 @@ pub const PopupData = struct {
     contents: PopupContents,
     title: []const u8,
 
-    pub fn drawName(self: *PopupData, shader: *Shader, font: *Font) !void {
+    pub fn drawName(self: *PopupData, font: *Font) !void {
         try font.draw(.{
-            .shader = shader,
             .text = self.title,
             .pos = .{ .x = self.pos.x + 9, .y = self.pos.y + 8 },
             .color = .white,
@@ -149,15 +147,15 @@ pub const PopupData = struct {
         });
     }
 
-    pub fn drawContents(self: *PopupData, shader: *Shader, font: *Font) !void {
+    pub fn drawContents(self: *PopupData, font: *Font) !void {
         try SpriteBatch.global.addEntry(&.{
             .texture = .none,
             .verts = try VertArray.init(0),
-            .shader = shader.*,
+            .shader = ShaderManager.get("base").?.*,
             .clear = .gray(0.75),
         });
 
-        try self.contents.draw(shader, self.scissor(), font);
+        try self.contents.draw(self.scissor(), font);
     }
 
     pub fn getVerts(self: *const PopupData, _: Vec3) !VertArray {

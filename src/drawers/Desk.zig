@@ -8,6 +8,7 @@ const util = @import("../util.zig");
 const math = @import("../math.zig");
 
 const Color = math.Color;
+const Size = math.Size;
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
 const Rect = math.Rect;
@@ -31,7 +32,7 @@ const window_events = events.windows;
 const Window = drawers.Window;
 const Popup = drawers.Popup;
 
-const SPACING = Vec2{ .x = 128, .y = 100 };
+const SPACING = Size{ .w = 128, .h = 100 };
 
 pub const DeskData = struct {
     const Self = @This();
@@ -60,7 +61,7 @@ pub const DeskData = struct {
     pub fn updatePos(pos: *Vec2) void {
         pos.y += 1;
 
-        if (pos.y * SPACING.y > graphics.Context.instance.size.y) {
+        if (pos.y * SPACING.h > graphics.Context.instance.size.h) {
             pos.y = 0;
             pos.x += 1;
         }
@@ -74,7 +75,7 @@ pub const DeskData = struct {
         return name[idx + 1] != '_';
     }
 
-    pub fn click(self: *DeskData, shader: *Shader, pos: ?Vec2, btn: c_int, kind: events.input.ClickKind) !void {
+    pub fn click(self: *DeskData, pos: ?Vec2, btn: c_int, kind: events.input.ClickKind) !void {
         if (pos == null) {
             self.sel = null;
             return;
@@ -91,11 +92,11 @@ pub const DeskData = struct {
         while (sub_folder) |folder| : (sub_folder = folder.next_sibling) {
             if (!checkIconSkip(folder.name[0 .. folder.name.len - 1])) continue;
 
-            if ((Rect{ .x = position.x * SPACING.x, .y = position.y * SPACING.y, .w = SPACING.x, .h = SPACING.y }).contains(pos.?)) {
+            if ((Rect{ .x = position.x * SPACING.w, .y = position.y * SPACING.h, .w = SPACING.w, .h = SPACING.h }).contains(pos.?)) {
                 if (kind == .double and self.sel == idx) {
                     const window: Window = .atlas("win", .{
                         .source = Rect{ .w = 1, .h = 1 },
-                        .contents = try windows.explorer.init(shader),
+                        .contents = try windows.explorer.init(),
                         .active = true,
                     });
 
@@ -123,7 +124,7 @@ pub const DeskData = struct {
         while (sub_file) |file| : (sub_file = file.next_sibling) {
             if (!checkIconSkip(file.name)) continue;
 
-            if ((Rect{ .x = position.x * SPACING.x, .y = position.y * SPACING.y, .w = SPACING.x, .h = SPACING.y }).contains(pos.?)) {
+            if ((Rect{ .x = position.x * SPACING.w, .y = position.y * SPACING.h, .w = SPACING.w, .h = SPACING.h }).contains(pos.?)) {
                 if (kind == .double and self.sel == idx) {
                     const index = std.mem.lastIndexOf(u8, file.name, "/") orelse 0;
 
@@ -136,7 +137,6 @@ pub const DeskData = struct {
                         adds.* = .{
                             .data = self,
                             .message = message,
-                            .shader = shader,
                             .buttons = popups.confirm.PopupConfirm.initButtonsFromStruct(errorData),
                         };
 
@@ -146,8 +146,8 @@ pub const DeskData = struct {
                                 .title = "File Picker",
                                 .source = .{ .w = 1, .h = 1 },
                                 .pos = Rect.initCentered(.{
-                                    .w = graphics.Context.instance.size.x,
-                                    .h = graphics.Context.instance.size.y,
+                                    .w = graphics.Context.instance.size.w,
+                                    .h = graphics.Context.instance.size.h,
                                 }, 350, 125),
                                 .contents = Popup.Data.PopupContents.init(adds),
                             }),
@@ -186,7 +186,7 @@ pub const DeskData = struct {
             if (!checkIconSkip(folder.name[0 .. folder.name.len - 1])) continue;
 
             try result.appendQuad(
-                .{ .x = position.x * SPACING.x + 32, .y = position.y * SPACING.y + 32, .w = 64, .h = 64 },
+                .{ .x = position.x * SPACING.w + 32, .y = position.y * SPACING.h + 32, .w = 64, .h = 64 },
                 .{ .x = 1.0 / 8.0, .y = 0.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
                 .{},
             );
@@ -194,7 +194,7 @@ pub const DeskData = struct {
             if (self.sel) |sel| {
                 if (idx == sel)
                     try result.appendQuad(
-                        .{ .x = position.x * SPACING.x + 32, .y = position.y * SPACING.y + 32, .w = 64, .h = 64 },
+                        .{ .x = position.x * SPACING.w + 32, .y = position.y * SPACING.h + 32, .w = 64, .h = 64 },
                         .{ .x = (7.0 / 32.0 / 8.0) + 2.0 / 8.0, .y = 3.0 / 32.0 / 8.0, .w = 3.0 / 32.0 / 8.0, .h = 3.0 / 32.0 / 8.0 },
                         .{},
                     );
@@ -210,7 +210,7 @@ pub const DeskData = struct {
             if (!checkIconSkip(file.name)) continue;
 
             try result.appendQuad(
-                .{ .x = position.x * SPACING.x + 32, .y = position.y * SPACING.y + 32, .w = 64, .h = 64 },
+                .{ .x = position.x * SPACING.w + 32, .y = position.y * SPACING.h + 32, .w = 64, .h = 64 },
                 .{
                     .w = 1.0 / 8.0,
                     .h = 1.0 / 8.0,
@@ -221,7 +221,7 @@ pub const DeskData = struct {
             if (self.sel) |sel|
                 if (idx == sel)
                     try result.appendQuad(
-                        .{ .x = position.x * SPACING.x + 32, .y = position.y * SPACING.y + 32, .w = 64, .h = 64 },
+                        .{ .x = position.x * SPACING.w + 32, .y = position.y * SPACING.h + 32, .w = 64, .h = 64 },
                         .{ .x = (7.0 / 32.0 / 8.0) + 2.0 / 8.0, .y = 3.0 / 32.0 / 8.0, .w = 3.0 / 32.0 / 8.0, .h = 3.0 / 32.0 / 8.0 },
                         .{},
                     );
@@ -234,7 +234,7 @@ pub const DeskData = struct {
         return result;
     }
 
-    pub fn addIconText(position: Vec2, name: []const u8, font_shader: *Shader, font: *Font, textColor: Color) !void {
+    pub fn addIconText(position: Vec2, name: []const u8, font: *Font, textColor: Color) !void {
         const idx = std.mem.lastIndexOf(u8, name[0..], "/") orelse 0;
 
         const size = font.sizeText(.{
@@ -242,14 +242,13 @@ pub const DeskData = struct {
             .wrap = 100,
         });
 
-        const offsetx = (SPACING.x - size.x) / 2;
+        const offsetx = (SPACING.w - size.w) / 2;
 
         try font.draw(.{
-            .shader = font_shader,
             .text = name[idx + 1 ..],
             .pos = .{
-                .x = position.x * SPACING.x + offsetx,
-                .y = position.y * SPACING.y + SPACING.y + 5,
+                .x = position.x * SPACING.w + offsetx,
+                .y = position.y * SPACING.h + SPACING.h + 5,
             },
             .color = textColor,
             .wrap = 100,
@@ -257,7 +256,7 @@ pub const DeskData = struct {
         });
     }
 
-    pub fn addText(_: *DeskData, font_shader: *Shader, font: *Font) !void {
+    pub fn addText(_: *DeskData, font: *Font) !void {
         const text_color = graphics.Context.instance.color.contrast();
 
         var position = Vec2{};
@@ -269,7 +268,7 @@ pub const DeskData = struct {
             if (!checkIconSkip(folder.name[0 .. folder.name.len - 1])) continue;
             if (!checkIconSkip(folder.name[0 .. folder.name.len - 1])) continue;
 
-            try addIconText(position, folder.name[0 .. folder.name.len - 1], font_shader, font, text_color);
+            try addIconText(position, folder.name[0 .. folder.name.len - 1], font, text_color);
 
             updatePos(&position);
         }
@@ -278,7 +277,7 @@ pub const DeskData = struct {
         while (sub_file) |file| : (sub_file = file.next_sibling) {
             if (!checkIconSkip(file.name)) continue;
 
-            try addIconText(position, file.name, font_shader, font, text_color);
+            try addIconText(position, file.name, font, text_color);
 
             updatePos(&position);
         }

@@ -16,10 +16,12 @@ const Popup = drawers.Popup;
 
 const Rect = math.Rect;
 const Vec2 = math.Vec2;
+const Size = math.Size;
 const Color = math.Color;
 
 const popups = windows.popups;
 
+const ShaderManager = util.ShaderManager;
 const SpriteBatch = util.SpriteBatch;
 const VertArray = util.VertArray;
 const Texture = util.Texture;
@@ -50,7 +52,6 @@ pub const ExplorerData = struct {
 
     ui_data: ui.Context.Wrapper(@import("explorer.zon")) = undefined,
 
-    shader: *Shader,
     icons: [2]Sprite,
     selected_sprite: Sprite,
     back_sprite: Sprite,
@@ -90,7 +91,7 @@ pub const ExplorerData = struct {
 
             const icon_spr: Sprite = if (parsed.icon) |icon| .override(icon, .{
                 .source = .{ .w = 1, .h = 1 },
-                .size = .{ .x = 64, .y = 64 },
+                .size = .{ .w = 64, .h = 64 },
             }) else self.icons[0];
 
             const folder_idx = std.mem.lastIndexOf(u8, file.name, "/") orelse 0;
@@ -109,16 +110,17 @@ pub const ExplorerData = struct {
         pub fn ok(_: *align(@alignOf(Self)) const anyopaque) !void {}
     };
 
-    pub fn draw(self: *Self, font_shader: *Shader, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
+    pub fn draw(self: *Self, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
         if (props.scroll == null) {
             props.scroll = .{
                 .offset_start = 34,
             };
         }
 
+        const shader = ShaderManager.get("base").?;
+
         self.bnds = bnds.*;
 
-        self.ui_data.context.font_shader = font_shader;
         self.ui_data.context.font = font;
 
         self.ui_data.context.arrange();
@@ -148,12 +150,11 @@ pub const ExplorerData = struct {
             const size = font.sizeText(.{
                 .text = icon.name,
                 .wrap = 100,
-            }).x;
+            }).w;
             const xo = (128 - size) / 2;
 
             if (y + 64 + font.size > 0 and y < bnds.h) {
                 try font.draw(.{
-                    .shader = font_shader,
                     .text = icon.name,
                     .pos = .{ .x = bnds.x + x + xo - 14, .y = bnds.y + 64 + y + 6 },
                     .color = .black,
@@ -161,11 +162,11 @@ pub const ExplorerData = struct {
                     .maxlines = 1,
                 });
 
-                try SpriteBatch.global.draw(Sprite, &icon.icon, self.shader, .{ .x = bnds.x + x + 6 + 16, .y = bnds.y + y + 6 });
+                try SpriteBatch.global.draw(Sprite, &icon.icon, shader, .{ .x = bnds.x + x + 6 + 16, .y = bnds.y + y + 6 });
 
                 if (self.selected) |selected| {
                     if (selected == idx) {
-                        try SpriteBatch.global.draw(Sprite, &self.selected_sprite, self.shader, .{ .x = bnds.x + x + 6 + 16, .y = bnds.y + y + 6 });
+                        try SpriteBatch.global.draw(Sprite, &self.selected_sprite, shader, .{ .x = bnds.x + x + 6 + 16, .y = bnds.y + y + 6 });
                     }
                 }
             }
@@ -185,12 +186,12 @@ pub const ExplorerData = struct {
 
         // draw menubar
         // self.menubar.data.size.x = bnds.w;
-        // try SpriteBatch.global.draw(Sprite, &self.menubar, self.shader, .{ .x = bnds.x, .y = bnds.y });
+        // try SpriteBatch.global.draw(Sprite, &self.menubar, shader, .{ .x = bnds.x, .y = bnds.y });
 
         // self.text_box[0].data.size.x = bnds.w - 36;
         // self.text_box[1].data.size.x = bnds.w - 40;
-        // try SpriteBatch.global.draw(Sprite, &self.text_box[0], self.shader, .{ .x = bnds.x + 36, .y = bnds.y + 2 });
-        // try SpriteBatch.global.draw(Sprite, &self.text_box[1], self.shader, .{ .x = bnds.x + 38, .y = bnds.y + 4 });
+        // try SpriteBatch.global.draw(Sprite, &self.text_box[0], shader, .{ .x = bnds.x + 36, .y = bnds.y + 2 });
+        // try SpriteBatch.global.draw(Sprite, &self.text_box[1], shader, .{ .x = bnds.x + 38, .y = bnds.y + 4 });
 
         // {
         //     const old_scissor = SpriteBatch.global.scissor;
@@ -198,7 +199,6 @@ pub const ExplorerData = struct {
 
         //     SpriteBatch.global.scissor = .{ .x = bnds.x + 42, .y = bnds.y + 4, .w = bnds.w - 4 - 34, .h = 28 };
         //     try font.draw(.{
-        //         .shader = font_shader,
         //         .text = shell_root.name,
         //         .pos = .{
         //             .x = bnds.x + 42,
@@ -208,7 +208,7 @@ pub const ExplorerData = struct {
         //     });
         // }
 
-        // try SpriteBatch.global.draw(Sprite, &self.back_sprite, self.shader, .{ .x = bnds.x + 2, .y = bnds.y + 2 });
+        // try SpriteBatch.global.draw(Sprite, &self.back_sprite, shader, .{ .x = bnds.x + 2, .y = bnds.y + 2 });
     }
 
     pub fn deinit(self: *Self) void {
@@ -237,7 +237,7 @@ pub const ExplorerData = struct {
         self.ui_data.context.textInput(char_string);
     }
 
-    pub fn click(self: *Self, _: Vec2, mousepos: Vec2, btn: i32, kind: events.input.ClickKind) !void {
+    pub fn click(self: *Self, _: Size, mousepos: Vec2, btn: i32, kind: events.input.ClickKind) !void {
         self.ui_data.context.mouseClick(kind, btn);
 
         if (self.shell.vm != null) return;
@@ -272,7 +272,6 @@ pub const ExplorerData = struct {
                             .data = self,
                             .message = message,
                             .buttons = popups.confirm.PopupConfirm.initButtonsFromStruct(ErrorData),
-                            .shader = self.shader,
                         };
 
                         try events.EventManager.event_popup_create.send(.{
@@ -333,7 +332,6 @@ pub const ExplorerData = struct {
                         .data = self,
                         .message = try allocator.dupe(u8, "Are you sure you want to delete this file."),
                         .buttons = popups.confirm.PopupConfirm.initButtonsFromStruct(confirmData),
-                        .shader = self.shader,
                     };
 
                     try events.EventManager.event_popup_create.send(.{
@@ -369,38 +367,37 @@ fn onBackClick(_: *ui.Element, _: *ui.Context.Event, userdata: *anyopaque) bool 
     return true;
 }
 
-pub fn init(shader: *Shader) !Window.Data.WindowContents {
+pub fn init() !Window.Data.WindowContents {
     const self = try allocator.create(ExplorerData);
 
     self.* = .{
         .gray = .atlas("ui", .{
             .source = .{ .x = 3.0 / 8.0, .y = 4.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .x = 72.0, .y = 72.0 },
+            .size = .{ .w = 72.0, .h = 72.0 },
         }),
         .menubar = .atlas("ui", .{
             .source = .{ .x = 4.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 4.0 / 8.0 },
-            .size = .{ .y = 40.0 },
+            .size = .{ .h = 40.0 },
         }),
         .text_box = .{
             .atlas("ui", .{
                 .source = .{ .x = 2.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 2.0, .y = 32.0 },
+                .size = .{ .w = 2.0, .h = 32.0 },
             }),
             .atlas("ui", .{
                 .source = .{ .x = 3.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 2.0, .y = 28.0 },
+                .size = .{ .w = 2.0, .h = 28.0 },
             }),
         },
         .icons = undefined,
         .back_sprite = .atlas("icons", .{
             .source = .{ .x = 3.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .x = 32, .y = 32 },
+            .size = .{ .w = 32, .h = 32 },
         }),
         .selected_sprite = .atlas("big_icons", .{
             .source = .{ .x = 2.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .x = 64, .y = 64 },
+            .size = .{ .w = 64, .h = 64 },
         }),
-        .shader = shader,
         .shell = .{
             .root = .home,
             .vm = null,
@@ -408,9 +405,9 @@ pub fn init(shader: *Shader) !Window.Data.WindowContents {
     };
     self.ui_data.init(
         &SpriteBatch.global,
-        shader,
+        ShaderManager.get("base").?,
         undefined,
-        undefined,
+        ShaderManager.get("font").?,
         .{ .x = 600, .y = 350 },
     );
     try self.ui_data.getElem("$").onEvent(.resize, ui.Element.Handlers.resizeWithMax, undefined);
@@ -421,7 +418,7 @@ pub fn init(shader: *Shader) !Window.Data.WindowContents {
 
         self.icons[idx] = .atlas("big_icons", .{
             .source = .{ .x = i / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .x = 64, .y = 64 },
+            .size = .{ .w = 64, .h = 64 },
         });
     }
 

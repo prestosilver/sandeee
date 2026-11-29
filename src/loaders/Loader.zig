@@ -29,10 +29,7 @@ loaded: bool = false,
 deps: std.array_list.Managed(*Self) = .init(allocator),
 name: []const u8,
 
-// TODO: switch this to a format function on the child type
-log_text: ?[]const u8,
-
-pub fn init(data: anytype, log_text: ?[]const u8) !Self {
+pub fn init(data: anytype) !Self {
     const Ptr = @TypeOf(data);
     const ptr_info = @typeInfo(*Ptr);
 
@@ -63,8 +60,7 @@ pub fn init(data: anytype, log_text: ?[]const u8) !Self {
     return Self{
         .ptr = ptr,
         .vtable = &gen.vtable,
-        .name = @typeName(Ptr),
-        .log_text = log_text,
+        .name = try allocator.print("{f}", .{data}),
     };
 }
 
@@ -93,9 +89,7 @@ pub fn load(self: *Self, prog: *f32, start: f32, total: f32) !Unloader {
     try self.vtable.load(self.ptr);
     self.loaded = true;
 
-    if (self.log_text) |name| {
-        log.debug("{s} {}%", .{ name, @as(usize, @intFromFloat(total * 100)) });
-    }
+    log.info("Loaded {s} {}%", .{ self.name, @as(usize, @intFromFloat(total * 100)) });
 
     prog.* = total;
 
@@ -116,6 +110,7 @@ pub const Unloader = struct {
 
     pub fn run(self: *Unloader) void {
         self.vtable.unload(self.ptr);
+        log.info("unloaded {s}", .{self.name});
 
         var iter = std.mem.reverseIterator(self.deps.items);
 

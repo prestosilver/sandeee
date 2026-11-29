@@ -10,13 +10,16 @@ const events = @import("../events.zig");
 const math = @import("../math.zig");
 const util = @import("../util.zig");
 const data = @import("../data.zig");
+const ui = @import("../ui.zig");
 
 const Window = drawers.Window;
 
 const Rect = math.Rect;
 const Vec2 = math.Vec2;
+const Size = math.Size;
 const Color = math.Color;
 
+const ShaderManager = util.ShaderManager;
 const SpriteBatch = util.SpriteBatch;
 const Texture = util.Texture;
 const Shader = util.Shader;
@@ -37,63 +40,41 @@ const strings = data.strings;
 pub const UpdateData = struct {
     const Self = @This();
 
-    focused_link: bool = false,
-    link_pos: Rect = .{ .x = 0, .y = 0, .w = 1, .h = 1 },
+    ui_data: ui.Context.Wrapper(@import("update.zon")) = undefined,
 
-    pub fn draw(self: *Self, font_shader: *Shader, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
+    pub fn draw(self: *Self, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
         props.no_min = true;
         props.no_close = true;
 
-        try font.draw(.{
-            .shader = font_shader,
-            .text = "There has been a Sand" ++ strings.EEE ++ " Update",
-            .pos = .{ .x = bnds.x + 6, .y = bnds.y + 26 },
-            .wrap = bnds.w - 12,
-            .scale = 2,
-        });
+        self.ui_data.context.font = font;
 
-        try font.draw(.{
-            .shader = font_shader,
-            .text = "Please Update your disk to ensure you have all the nessesary files",
-            .pos = .{ .x = bnds.x + 6, .y = bnds.y + 26 + font.size * 5 },
-            .wrap = bnds.w - 12,
-            .scale = 1,
-        });
+        props.clear_color = .gray(0.75);
 
-        try font.draw(.{
-            .shader = font_shader,
-            .color = .blue,
-            .text = "Click here to update now",
-            .pos = .{ .x = bnds.x + 6, .y = bnds.y + 26 + font.size * 10 },
-            .wrap = bnds.w - 12,
-            .scale = 1,
-        });
+        self.ui_data.context.arrange();
+        self.ui_data.context.draw(bnds.getCorner(.top_left));
+    }
 
-        self.link_pos = .{
-            .x = 6,
-            .y = 26 + font.size * 10,
-            .w = font.sizeText(.{
-                .text = "Click here to update now",
-            }).x,
-            .h = font.size,
-        };
+    pub fn key(self: *Self, keycode: i32, mods: i32, down: bool) !void {
+        self.ui_data.context.keyEvent(keycode, mods, down);
     }
 
     pub fn move(self: *Self, x: f32, y: f32) void {
-        self.focused_link = self.link_pos.contains(.{
-            .x = x,
-            .y = y,
+        self.ui_data.context.mouseMove(.{ .x = x, .y = y });
+    }
+
+    pub fn moveResize(self: *Self, bounds: Rect) void {
+        self.ui_data.context.resize(.{
+            .x = @intFromFloat(bounds.w + 28),
+            .y = @intFromFloat(bounds.h),
         });
     }
 
-    pub fn click(self: *Self, _: Vec2, pos: Vec2, _: i32, _: events.input.ClickKind) !void {
-        _ = pos;
-        if (self.focused_link) {
-            const idx = std.mem.lastIndexOf(u8, files.root_out.?, "/") orelse unreachable;
-            LogoutState.target_file = try allocator.dupe(u8, files.root_out.?[idx + 1 ..]);
-            LogoutState.target = .update;
-            try events.EventManager.event_state_change.send(.{ .target_state = .logout });
-        }
+    pub fn char(self: *Self, char_string: []const u8, _: i32) !void {
+        self.ui_data.context.textInput(char_string);
+    }
+
+    pub fn click(self: *Self, _: Size, _: Vec2, btn: i32, kind: events.input.ClickKind) !void {
+        self.ui_data.context.mouseClick(kind, btn);
     }
 
     pub fn deinit(self: *Self) void {
@@ -101,10 +82,29 @@ pub const UpdateData = struct {
     }
 };
 
+fn clickUpdate(_: *ui.Element, _: *ui.Context.Event, _: *anyopaque) bool {
+    const idx = std.mem.lastIndexOf(u8, files.root_out.?, "/") orelse unreachable;
+    LogoutState.target_file = allocator.dupe(u8, files.root_out.?[idx + 1 ..]) catch unreachable;
+    LogoutState.target = .update;
+    events.EventManager.event_state_change.send(.{ .target_state = .logout }) catch unreachable;
+
+    return true;
+}
+
 pub fn init() !Window.Data.WindowContents {
     const self = try allocator.create(UpdateData);
 
     self.* = .{};
+    self.ui_data.init(
+        &SpriteBatch.global,
+        ShaderManager.get("base") orelse unreachable,
+        undefined,
+        ShaderManager.get("font") orelse unreachable,
+        .{ .x = 600, .y = 350 },
+    );
+
+    try self.ui_data.getElem("$").onEvent(.resize, ui.Element.Handlers.resizeWithMax, &.{});
+    try self.ui_data.getElem("$/bottom/update").onEvent(.change, clickUpdate, self);
 
     var result: Window.Data.WindowContents = try .init(self, "Updater", "Please update your disk!", .gray(0.75));
     result.props.size.min = .{ .x = 600, .y = 350 };

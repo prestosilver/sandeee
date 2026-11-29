@@ -40,13 +40,13 @@ pub fn load(self: *const Self) !void {
 
     try Opener.instance.setup();
     try files.Folder.setupExtr();
-
-    log.debug("Loaded settings {s}", .{self.path});
 }
 
-pub fn unload(self: *const Self) void {
+pub fn unload(_: *const Self) void {
     config.SettingManager.deinit();
     Opener.instance.deinit();
+}
 
-    log.debug("Unloaded settings {s}", .{self.path});
+pub fn format(self: Self, writer: anytype) !void {
+    try writer.print("settings file '{s}'", .{self.path});
 }

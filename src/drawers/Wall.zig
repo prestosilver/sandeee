@@ -5,6 +5,7 @@ const util = @import("../util.zig");
 const math = @import("../math.zig");
 
 const Color = math.Color;
+const Size = math.Size;
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
 const Rect = math.Rect;
@@ -25,55 +26,55 @@ pub const WallData = struct {
         zoom,
     };
 
-    dims: *Vec2,
+    dims: *Size,
     mode: Mode = .center,
 
     pub fn getVerts(self: *const WallData, _: Vec3) !VertArray {
         var result = try VertArray.init(6);
 
         const par: *const SpriteBatch.Drawer(WallData) = @fieldParentPtr("data", self);
-        const size = (TextureManager.instance.textures.get(par.texture.atlas) orelse return result).size;
+        const size = (TextureManager.get(par.texture.atlas) orelse return result).size;
 
         switch (self.mode) {
             .color => {},
             .fill => {
-                const x_ratio: f32 = self.dims.x / size.x;
-                const y_ratio: f32 = self.dims.y / size.y;
+                const x_ratio: f32 = self.dims.w / size.w;
+                const y_ratio: f32 = self.dims.h / size.h;
                 const max_ratio: f32 = @max(x_ratio, y_ratio);
 
-                const w = max_ratio * size.x;
-                const h = max_ratio * size.y;
+                const w = max_ratio * size.w;
+                const h = max_ratio * size.h;
 
                 try result.appendQuad(.{
                     .w = w,
                     .h = h,
-                    .x = (self.dims.x - w) / 2,
-                    .y = (self.dims.y - h) / 2,
+                    .x = (self.dims.w - w) / 2,
+                    .y = (self.dims.h - h) / 2,
                 }, .{ .w = 1, .h = 1 }, .{});
             },
             .tile => {
                 try result.appendQuad(.{
-                    .w = self.dims.x,
-                    .h = self.dims.y,
+                    .w = self.dims.w,
+                    .h = self.dims.h,
                     .x = 0,
                     .y = 0,
                 }, .{
-                    .w = self.dims.x / size.x,
-                    .h = self.dims.y / size.y,
+                    .w = self.dims.w / size.w,
+                    .h = self.dims.h / size.h,
                 }, .{});
             },
             .center => {
                 try result.appendQuad(.{
-                    .w = size.x,
-                    .h = size.y,
-                    .x = (self.dims.x - size.x) / 2,
-                    .y = (self.dims.y - size.y) / 2,
+                    .w = size.w,
+                    .h = size.h,
+                    .x = (self.dims.w - size.w) / 2,
+                    .y = (self.dims.h - size.h) / 2,
                 }, .{ .w = 1, .h = 1 }, .{});
             },
             .stretch => {
                 try result.appendQuad(.{
-                    .w = self.dims.x,
-                    .h = self.dims.y,
+                    .w = self.dims.w,
+                    .h = self.dims.h,
                     .x = 0,
                     .y = 0,
                 }, .{ .w = 1, .h = 1 }, .{});

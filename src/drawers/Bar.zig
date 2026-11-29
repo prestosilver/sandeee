@@ -8,10 +8,12 @@ const util = @import("../util.zig");
 const math = @import("../math.zig");
 
 const Color = math.Color;
+const Size = math.Size;
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
 const Rect = math.Rect;
 
+const ShaderManager = util.ShaderManager;
 const SpriteBatch = util.SpriteBatch;
 const VertArray = util.VertArray;
 const Texture = util.Texture;
@@ -39,18 +41,18 @@ const ICON_SIZE = 64;
 const ICON_SPACE = 3;
 
 pub const BarData = struct {
-    screendims: *Vec2,
+    screendims: *Size,
     height: f32,
     btn_active: bool = false,
     btns: i32 = 0,
     shell: Shell,
-    shader: *Shader,
 
-    pub fn drawName(self: *BarData, font_shader: *Shader, shader: *Shader, logoSprite: *Sprite, font: *Font, window_list: *std.array_list.Managed(*Window)) !void {
-        var pos = Rect{ .x = self.height, .y = self.screendims.y - self.height + 12, .w = self.screendims.x + self.height, .h = self.height };
+    pub fn drawName(self: *BarData, logoSprite: *Sprite, font: *Font, window_list: *std.array_list.Managed(*Window)) !void {
+        var pos = Rect{ .x = self.height, .y = self.screendims.h - self.height + 12, .w = self.screendims.w + self.height, .h = self.height };
+
+        const shader = ShaderManager.get("base").?;
 
         try font.draw(.{
-            .shader = font_shader,
             .text = "APPS",
             .pos = pos.location(),
         });
@@ -65,10 +67,9 @@ pub const BarData = struct {
         defer allocator.free(clock_text);
 
         const clock_size = font.sizeText(.{ .text = clock_text });
-        const clock_pos = Vec2{ .x = self.screendims.x - clock_size.x - 10, .y = pos.y };
+        const clock_pos = Vec2{ .x = self.screendims.h - clock_size.w - 10, .y = pos.y };
 
         try font.draw(.{
-            .shader = font_shader,
             .text = clock_text,
             .pos = clock_pos,
         });
@@ -80,7 +81,6 @@ pub const BarData = struct {
 
             pos.x = 3 * self.height + 10 + 4 * (self.height * @as(f32, @floatFromInt(window.data.idx)));
             try font.draw(.{
-                .shader = font_shader,
                 .text = window.data.contents.props.info.name,
                 .pos = pos.location(),
                 .wrap = 4 * self.height - 16,
@@ -98,31 +98,30 @@ pub const BarData = struct {
         const total_height: f32 = @floatFromInt(apps.len * (ICON_SIZE + ICON_SPACE));
 
         if (self.btn_active) {
-            logoSprite.data.size.y = total_height;
+            logoSprite.data.size.h = total_height;
 
-            try SpriteBatch.global.draw(Sprite, logoSprite, shader, .{ .x = 2, .y = self.screendims.y - total_height - self.height });
+            try SpriteBatch.global.draw(Sprite, logoSprite, shader, .{ .x = 2, .y = self.screendims.h - total_height - self.height });
 
             for (apps, 0..) |app, i| {
                 const icon_spr: Sprite = if (app.icon) |icn|
                     .override(icn, .{
                         .source = .{ .w = 1, .h = 1 },
-                        .size = .{ .x = ICON_SIZE, .y = ICON_SIZE },
+                        .size = .{ .w = ICON_SIZE, .h = ICON_SIZE },
                     })
                 else
                     .atlas("error", .{
                         .source = .{ .w = 1, .h = 1 },
-                        .size = .{ .x = ICON_SIZE, .y = ICON_SIZE },
+                        .size = .{ .w = ICON_SIZE, .h = ICON_SIZE },
                     });
                 const height = font.size * 1;
-                const y = self.screendims.y - total_height - self.height + (ICON_SIZE + ICON_SPACE) * @as(f32, @floatFromInt(i));
+                const y = self.screendims.h - total_height - self.height + (ICON_SIZE + ICON_SPACE) * @as(f32, @floatFromInt(i));
                 const text = app.name;
                 const textpos = Vec2{ .x = 36 + ICON_SIZE + ICON_SPACE * 2, .y = y + std.math.floor((ICON_SIZE + ICON_SPACE - height) / 2) };
                 const iconpos = Rect{ .x = 36, .y = y + 2, .w = ICON_SIZE, .h = ICON_SIZE };
 
-                try SpriteBatch.global.draw(Sprite, &icon_spr, self.shader, .{ .x = iconpos.x, .y = iconpos.y });
+                try SpriteBatch.global.draw(Sprite, &icon_spr, shader, .{ .x = iconpos.x, .y = iconpos.y });
 
                 try font.draw(.{
-                    .shader = font_shader,
                     .text = text,
                     .pos = textpos,
                 });
@@ -154,19 +153,18 @@ pub const BarData = struct {
         return result.toOwnedSlice();
     }
 
-    pub fn doClick(self: *BarData, window_list: *std.array_list.Managed(*Window), shader: *Shader, pos: Vec2) !bool {
-        _ = shader;
-        const btn = Rect{ .y = self.screendims.y - self.height, .w = 3 * self.height, .h = self.height };
+    pub fn doClick(self: *BarData, window_list: *std.array_list.Managed(*Window), pos: Vec2) !bool {
+        const btn = Rect{ .y = self.screendims.h - self.height, .w = 3 * self.height, .h = self.height };
 
         var added = false;
 
-        if (self.screendims.y - self.height <= pos.y) {
+        if (self.screendims.h - self.height <= pos.y) {
             var new_top: ?u32 = null;
 
             for (window_list.items, 0..) |window, idx| {
                 const offset = 3 * self.height + 10 + 4 * (self.height * @as(f32, @floatFromInt(window.data.idx)));
 
-                const button_bounds = Rect{ .x = offset, .y = self.screendims.y - self.height, .w = 4 * self.height, .h = self.height };
+                const button_bounds = Rect{ .x = offset, .y = self.screendims.h - self.height, .w = 4 * self.height, .h = self.height };
 
                 if (button_bounds.contains(pos)) {
                     if (window.data.active or window.data.min) {
@@ -197,12 +195,12 @@ pub const BarData = struct {
 
         if (self.btn_active) {
             for (apps, 0..) |app, i| {
-                const y = self.screendims.y - total_height - 2 - self.height + (ICON_SIZE + ICON_SPACE) * @as(f32, @floatFromInt(i));
+                const y = self.screendims.h - total_height - 2 - self.height + (ICON_SIZE + ICON_SPACE) * @as(f32, @floatFromInt(i));
                 const item = Rect{ .x = 36, .y = y, .w = 160, .h = (ICON_SIZE + ICON_SPACE) };
                 if (item.contains(pos)) {
                     added = true;
                     self.shell.root = .root;
-                    try app.run(&self.shell, self.shader);
+                    try app.run(&self.shell);
                 }
             }
         }
@@ -212,7 +210,7 @@ pub const BarData = struct {
             self.btn_active = false;
         }
 
-        const bnds = Rect{ .y = self.screendims.y - self.height, .w = self.screendims.x, .h = self.height };
+        const bnds = Rect{ .y = self.screendims.h - self.height, .w = self.screendims.w, .h = self.height };
 
         return bnds.contains(pos) or added;
     }
@@ -223,7 +221,7 @@ pub const BarData = struct {
 
     pub fn getVerts(self: *const BarData, _: Vec3) SpriteBatch.Error!VertArray {
         var result = try VertArray.init(9 * 6 * 2);
-        const pos = Rect{ .y = self.screendims.y - self.height, .w = self.screendims.x, .h = self.height };
+        const pos = Rect{ .y = self.screendims.h - self.height, .w = self.screendims.w, .h = self.height };
 
         try result.appendUiQuad(pos, .{
             .sheet_size = .{ .x = 1, .y = TOTAL_SPRITES },
@@ -233,7 +231,7 @@ pub const BarData = struct {
             .borders = .{ .l = 3, .r = 3, .t = 3, .b = 3 },
         });
 
-        const btn = Rect{ .y = self.screendims.y - self.height, .w = 3 * self.height, .h = self.height };
+        const btn = Rect{ .y = self.screendims.h - self.height, .w = 3 * self.height, .h = self.height };
 
         try result.appendUiQuad(btn, .{
             .sheet_size = .{ .x = 1, .y = TOTAL_SPRITES },
@@ -258,7 +256,7 @@ pub const BarData = struct {
 
             const total_height: f32 = @floatFromInt(apps.len * (ICON_SIZE + ICON_SPACE));
 
-            const menu = Rect{ .y = self.screendims.y - total_height - 2 - self.height, .w = 300, .h = total_height + 2 };
+            const menu = Rect{ .y = self.screendims.h - total_height - 2 - self.height, .w = 300, .h = total_height + 2 };
 
             try result.appendUiQuad(menu, .{
                 .sheet_size = .{ .x = 1, .y = TOTAL_SPRITES },
@@ -270,7 +268,7 @@ pub const BarData = struct {
         }
 
         for (0..@as(usize, @intCast(self.btns))) |i| {
-            const b = Rect{ .x = self.height * @as(f32, @floatFromInt(i * 4 + 3)), .y = self.screendims.y - self.height, .w = 4 * self.height, .h = self.height };
+            const b = Rect{ .x = self.height * @as(f32, @floatFromInt(i * 4 + 3)), .y = self.screendims.h - self.height, .w = 4 * self.height, .h = self.height };
 
             try result.appendUiQuad(b, .{
                 .sheet_size = .{ .x = 1, .y = TOTAL_SPRITES },

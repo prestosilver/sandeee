@@ -14,8 +14,6 @@ disk: []const u8,
 
 pub fn load(self: *const Self) !void {
     files.Folder.init(self.disk) catch return error.OutOfMemory;
-
-    log.debug("Loaded disk file {s}", .{self.disk});
 }
 
 pub fn unload(self: *const Self) void {
@@ -23,7 +21,9 @@ pub fn unload(self: *const Self) void {
     files.write();
     files.deinit();
 
-    log.debug("Unloaded disk file {s}", .{self.disk});
-
     allocator.free(self.disk);
+}
+
+pub fn format(self: Self, writer: anytype) !void {
+    try writer.print("Disk file {s}", .{self.disk});
 }

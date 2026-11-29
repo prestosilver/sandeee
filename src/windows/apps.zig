@@ -13,8 +13,10 @@ const Sprite = drawers.Sprite;
 
 const Rect = math.Rect;
 const Vec2 = math.Vec2;
+const Size = math.Size;
 const Color = math.Color;
 
+const ShaderManager = util.ShaderManager;
 const TextureManager = util.TextureManager;
 const SpriteBatch = util.SpriteBatch;
 const Texture = util.Texture;
@@ -33,7 +35,6 @@ var g_idx: u8 = 0;
 pub const LauncherData = struct {
     const Self = @This();
 
-    shader: *Shader,
     text_box: [2]Sprite,
     menubar: Sprite,
     sel: Sprite,
@@ -72,7 +73,7 @@ pub const LauncherData = struct {
         self.icon_data = try self.getIcons();
     }
 
-    pub fn draw(self: *Self, font_shader: *Shader, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
+    pub fn draw(self: *Self, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
         if (props.scroll == null) {
             props.scroll = .{
                 .offset_start = 0,
@@ -99,12 +100,11 @@ pub const LauncherData = struct {
             const size = font.sizeText(.{
                 .text = icon.name,
                 .wrap = 100,
-            }).x;
+            }).w;
             const xo = (128 - size) / 2;
 
             if (y + 64 + font.size > 0 and y < bnds.h) {
                 try font.draw(.{
-                    .shader = font_shader,
                     .text = icon.name,
                     .pos = .{ .x = bnds.x + x + xo - 14, .y = bnds.y + 64 + y + 6 },
                     .color = .black,
@@ -115,18 +115,20 @@ pub const LauncherData = struct {
                 const icon_spr: Sprite = if (icon.icon) |icn|
                     .override(icn, .{
                         .source = .{ .w = 1, .h = 1 },
-                        .size = .{ .x = 64, .y = 64 },
+                        .size = .{ .w = 64, .h = 64 },
                     })
                 else
                     .atlas("error", .{
                         .source = .{ .w = 1, .h = 1 },
-                        .size = .{ .x = 64, .y = 64 },
+                        .size = .{ .w = 64, .h = 64 },
                     });
 
-                try SpriteBatch.global.draw(Sprite, &icon_spr, self.shader, .{ .x = bnds.x + x + 6 + 16, .y = bnds.y + y + 6 });
+                const shader = ShaderManager.get("base").?;
+
+                try SpriteBatch.global.draw(Sprite, &icon_spr, shader, .{ .x = bnds.x + x + 6 + 16, .y = bnds.y + y + 6 });
 
                 if (idx == self.selected)
-                    try SpriteBatch.global.draw(Sprite, &self.sel, self.shader, .{ .x = bnds.x + x + 6 + 16, .y = bnds.y + y + 6 });
+                    try SpriteBatch.global.draw(Sprite, &self.sel, shader, .{ .x = bnds.x + x + 6 + 16, .y = bnds.y + y + 6 });
             }
 
             if ((Rect{ .x = x + 2 + 16, .y = y + 2, .w = 64, .h = 64 }).contains(self.mousepos)) {
@@ -156,7 +158,7 @@ pub const LauncherData = struct {
         self.mousepos = .{ .x = x, .y = y };
     }
 
-    pub fn click(self: *Self, _: Vec2, _: Vec2, btn: i32, kind: events.input.ClickKind) !void {
+    pub fn click(self: *Self, _: Size, _: Vec2, btn: i32, kind: events.input.ClickKind) !void {
         if (self.shell.vm != null) return;
         if (kind == .down or kind == .up) return;
 
@@ -164,7 +166,7 @@ pub const LauncherData = struct {
             self.selected = self.hover_idx;
         } else if (btn == 0 and kind == .double) {
             if (self.hover_idx) |hover_idx|
-                try self.icon_data[hover_idx].run(&self.shell, self.shader);
+                try self.icon_data[hover_idx].run(&self.shell);
 
             self.selected = null;
         }
@@ -180,7 +182,7 @@ pub const LauncherData = struct {
     }
 };
 
-pub fn init(shader: *Shader) !Window.Data.WindowContents {
+pub fn init() !Window.Data.WindowContents {
     const self = try allocator.create(LauncherData);
 
     self.* = .{
@@ -188,27 +190,26 @@ pub fn init(shader: *Shader) !Window.Data.WindowContents {
 
         .gray = .atlas("ui", .{
             .source = .{ .x = 3.0 / 8.0, .y = 4.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .x = 72, .y = 72 },
+            .size = .{ .w = 72, .h = 72 },
         }),
         .menubar = .atlas("ui", .{
             .source = .{ .x = 4.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 4.0 / 8.0 },
-            .size = .{ .y = 40.0 },
+            .size = .{ .h = 40.0 },
         }),
         .text_box = .{
             .atlas("ui", .{
                 .source = .{ .x = 2.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 2.0, .y = 32.0 },
+                .size = .{ .w = 2.0, .h = 32.0 },
             }),
             .atlas("ui", .{
                 .source = .{ .x = 3.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 2.0, .y = 28.0 },
+                .size = .{ .w = 2.0, .h = 28.0 },
             }),
         },
         .sel = .atlas("big_icons", .{
             .source = .{ .x = 2.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .x = 64.0, .y = 64.0 },
+            .size = .{ .w = 64.0, .h = 64.0 },
         }),
-        .shader = shader,
         .shell = .{
             .root = .home,
             .vm = null,

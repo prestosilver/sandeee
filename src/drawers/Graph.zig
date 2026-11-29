@@ -5,6 +5,7 @@ const util = @import("../util.zig");
 const math = @import("../math.zig");
 
 const Color = math.Color;
+const Size = math.Size;
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
 const Rect = math.Rect;
@@ -16,7 +17,7 @@ const graphics = util.Graphics;
 const VertArray = util.VertArray;
 
 pub const GraphData = struct {
-    size: Vec2,
+    size: Size,
     color: Color = .white,
     data: []f32,
     max: f32 = 1.0,
@@ -25,11 +26,11 @@ pub const GraphData = struct {
         var result = try VertArray.init(self.data.len * 6);
 
         for (self.data[1..], self.data[0 .. self.data.len - 1], 0..) |point, prev, idx| {
-            const cx = (@as(f32, @floatFromInt(idx)) + 1) * (self.size.x / @as(f32, @floatFromInt(self.data.len - 1)));
-            const px = @as(f32, @floatFromInt(idx)) * (self.size.x / @as(f32, @floatFromInt(self.data.len - 1)));
-            const cy = self.size.y - std.math.clamp(point / self.max, 0, 1) * self.size.y;
-            const py = self.size.y - std.math.clamp(prev / self.max, 0, 1) * self.size.y;
-            const stopy = self.size.y;
+            const cx = (@as(f32, @floatFromInt(idx)) + 1) * (self.size.w / @as(f32, @floatFromInt(self.data.len - 1)));
+            const px = @as(f32, @floatFromInt(idx)) * (self.size.w / @as(f32, @floatFromInt(self.data.len - 1)));
+            const cy = self.size.h - std.math.clamp(point / self.max, 0, 1) * self.size.h;
+            const py = self.size.h - std.math.clamp(prev / self.max, 0, 1) * self.size.h;
+            const stopy = self.size.h;
 
             try result.append(Vec3.add(pos, .{ .x = px, .y = py }), .{ .y = 1 }, self.color);
             try result.append(Vec3.add(pos, .{ .x = cx, .y = cy }), .{ .x = 1, .y = 1 }, self.color);

@@ -50,7 +50,7 @@ pub const errorData = struct {
     pub fn ok(_: *align(@alignOf(Eln)) const anyopaque) anyerror!void {}
 };
 
-pub fn run(self: *const Eln, shell_instance: *Shell, shd: *Shader) !void {
+pub fn run(self: *const Eln, shell_instance: *Shell) !void {
     shell_instance.runBg(self.launches) catch |err| {
         const message = try allocator.print("Couldnt not launch the VM.\n    {s}", .{@errorName(err)});
 
@@ -58,7 +58,6 @@ pub fn run(self: *const Eln, shell_instance: *Shell, shd: *Shader) !void {
         adds.* = .{
             .data = self,
             .message = message,
-            .shader = shd,
             .buttons = popups.confirm.PopupConfirm.initButtonsFromStruct(errorData),
         };
 
@@ -68,8 +67,8 @@ pub fn run(self: *const Eln, shell_instance: *Shell, shd: *Shader) !void {
                 .title = "Error",
                 .source = .{ .w = 1, .h = 1 },
                 .pos = Rect.initCentered(.{
-                    .w = graphics.Context.instance.size.x,
-                    .h = graphics.Context.instance.size.y,
+                    .w = graphics.Context.instance.size.w,
+                    .h = graphics.Context.instance.size.h,
                 }, 350, 125),
                 .contents = .init(adds),
             }),

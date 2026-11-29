@@ -13,6 +13,7 @@ const Window = drawers.Window;
 
 const Rect = math.Rect;
 const Vec2 = math.Vec2;
+const Size = math.Size;
 const Color = math.Color;
 
 const SpriteBatch = util.SpriteBatch;
@@ -74,7 +75,7 @@ pub const CMDData = struct {
         self.bt.items.len = idx;
     }
 
-    pub fn draw(self: *Self, shader: *Shader, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
+    pub fn draw(self: *Self, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
         if (props.scroll == null) {
             props.scroll = .{
                 .offset_start = 0,
@@ -100,7 +101,6 @@ pub const CMDData = struct {
             defer allocator.free(prompt);
 
             try font.draw(.{
-                .shader = shader,
                 .text = prompt,
                 .pos = .{
                     .x = bnds.x + 6,
@@ -110,12 +110,11 @@ pub const CMDData = struct {
                 .wrap = bnds.w - 30,
             });
             try font.draw(.{
-                .shader = shader,
                 .text = "|",
                 .pos = .{
                     .x = bnds.x + font.sizeText(.{
                         .text = prompt[0 .. shell_prompt.len + self.input_idx],
-                    }).x,
+                    }).w,
                     .y = bnds.y + bnds.h - font.size - 6 + offset,
                 },
                 .color = .white,
@@ -142,16 +141,15 @@ pub const CMDData = struct {
         var height: f32 = @as(f32, @floatFromInt(idx)) * font.size;
 
         while (lines.next()) |line| {
-            height += font.sizeText(.{ .text = line, .wrap = bnds.w - 30 }).y;
+            height += font.sizeText(.{ .text = line, .wrap = bnds.w - 30 }).h;
 
             if (y < bnds.y) continue;
 
-            y -= font.sizeText(.{ .text = line, .wrap = bnds.w - 30 }).y;
+            y -= font.sizeText(.{ .text = line, .wrap = bnds.w - 30 }).h;
 
             if (y > bnds.y + bnds.h) continue;
 
             try font.draw(.{
-                .shader = shader,
                 .text = line,
                 .pos = .{ .x = bnds.x + 6, .y = y },
                 .color = .white,

@@ -8,6 +8,7 @@ const math = @import("../math.zig");
 const Color = math.Color;
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
+const Size = math.Size;
 const Rect = math.Rect;
 
 const TextureManager = util.TextureManager;
@@ -132,7 +133,7 @@ scissor: ?Rect = null,
 queue_lock: std.Io.Mutex = .init,
 quad: zgl.Buffer = .invalid,
 
-size: *Vec2 = undefined,
+size: *Size = undefined,
 
 const quadVerts = [_]zgl.Float{
     0.0, 1.0,
@@ -231,7 +232,7 @@ pub fn render(sb: *Self) Error!void {
                     zgl.enable(.scissor_test);
                     zgl.scissor(
                         @intFromFloat(@round(scissor.x)),
-                        @intFromFloat(@round(sb.size.y - scissor.y - scissor.h)),
+                        @intFromFloat(@round(sb.size.h - scissor.y - scissor.h)),
                         @intFromFloat(@round(scissor.w)),
                         @intFromFloat(@round(scissor.h)),
                     );
@@ -251,8 +252,8 @@ pub fn render(sb: *Self) Error!void {
 
             const target_tex = switch (entry.texture) {
                 .none => &Texture{ .tex = .invalid, .size = .{}, .buffer = &.{} },
-                .atlas => |a| TextureManager.instance.get(a) orelse
-                    TextureManager.instance.get("error") orelse
+                .atlas => |a| TextureManager.get(a) orelse
+                    TextureManager.get("error") orelse
                     return error.TextureMissing,
                 .texture => |t| &t,
             };

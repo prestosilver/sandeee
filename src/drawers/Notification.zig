@@ -12,6 +12,7 @@ const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
 const Rect = math.Rect;
 
+const ShaderManager = util.ShaderManager;
 const SpriteBatch = util.SpriteBatch;
 const VertArray = util.VertArray;
 const Shader = util.Shader;
@@ -35,11 +36,11 @@ pub const NotificationData = struct {
     }
 
     pub fn getVerts(_: *const NotificationData, pos: Vec3) !VertArray {
-        const target2d = graphics.Context.instance.size.sub(.{ .x = 260, .y = 100 + 80 * pos.x });
+        const target2d = graphics.Context.instance.size.toVec2().sub(.{ .x = 260, .y = 100 + 80 * pos.x });
 
         var result = try VertArray.init(9 * 6);
 
-        const targetpos = Vec3{ .x = target2d.x, .y = target2d.y };
+        const targetpos = target2d.toVec3();
 
         try result.appendQuad(.{ .x = targetpos.x, .y = targetpos.y, .w = 250, .h = 70 }, .{
             .x = 2.0 / 8.0,
@@ -58,31 +59,30 @@ pub const NotificationData = struct {
         return result;
     }
 
-    pub fn drawContents(self: *NotificationData, shader: *Shader, font: *Font, font_shader: *Shader, idx: usize) !void {
+    pub fn drawContents(self: *NotificationData, font: *Font, idx: usize) !void {
         const desk_size = graphics.Context.instance.size;
+        const shader = ShaderManager.get("base").?;
 
         if (self.icon) |*icon| {
-            icon.data.size.x = 60;
-            icon.data.size.y = 60;
+            icon.data.size.w = 60;
+            icon.data.size.h = 60;
 
-            const pos = desk_size.sub(.{ .x = 255, .y = 95 + 80 * @as(f32, @floatFromInt(idx)) });
+            const pos = desk_size.toVec2().sub(.{ .x = 255, .y = 95 + 80 * @as(f32, @floatFromInt(idx)) });
 
             try SpriteBatch.global.draw(Sprite, icon, shader, .{ .x = pos.x, .y = pos.y });
         }
 
         try font.draw(.{
-            .shader = font_shader,
             .text = self.title,
-            .pos = desk_size.sub(.{ .x = 180, .y = 100 + 80 * @as(f32, @floatFromInt(idx)) }),
+            .pos = desk_size.toVec2().sub(.{ .x = 180, .y = 100 + 80 * @as(f32, @floatFromInt(idx)) }),
             .color = .black,
             .wrap = 160,
             .maxlines = 1,
         });
 
         try font.draw(.{
-            .shader = font_shader,
             .text = self.text,
-            .pos = desk_size.sub(.{ .x = 180, .y = 100 - font.size + 80 * @as(f32, @floatFromInt(idx)) }),
+            .pos = desk_size.toVec2().sub(.{ .x = 180, .y = 100 - font.size + 80 * @as(f32, @floatFromInt(idx)) }),
             .color = .black,
             .wrap = 160,
             .maxlines = 3,

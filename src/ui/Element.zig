@@ -13,6 +13,7 @@ const log = util.log;
 
 const Rect = math.Rect;
 const Vec2 = math.Vec2;
+const Size = math.Size;
 
 const allocator = util.allocator;
 
@@ -30,6 +31,10 @@ const VTable = struct {
     measure: ?*const fn (*Element, Size) Size = null, // avail space
     arrange: ?*const fn (*Element, Rect) void = null, // bounds
     draw: ?*const fn (*Element) void = null,
+    drawDebug: (if (UI_DEBUG)
+        ?*const fn (*Element) void
+    else
+        void) = if (UI_DEBUG) null else {},
     onEvent: ?*const fn (*Element, *Event, userdata: *anyopaque) bool = null,
     deinit: ?*const fn (*Element) void = null,
 };
@@ -89,41 +94,6 @@ const Insets = struct {
                 0.0,
         };
     }
-};
-
-pub const Size = struct {
-    w: f32 = wrap,
-    h: f32 = wrap,
-
-    pub fn toVec2(self: Size) Vec2 {
-        return .{
-            .x = self.w,
-            .y = self.h,
-        };
-    }
-
-    pub fn fromCfg(value: anytype) Size {
-        return .{
-            .w = if (@hasField(@TypeOf(value), "w"))
-                if (@TypeOf(value.w) == @EnumLiteral())
-                    @field(Size, @tagName(value.w))
-                else
-                    value.w
-            else
-                wrap,
-            .h = if (@hasField(@TypeOf(value), "h"))
-                if (@TypeOf(value.h) == @EnumLiteral())
-                    @field(Size, @tagName(value.h))
-                else
-                    value.h
-            else
-                wrap,
-        };
-    }
-
-    pub const zero: Size = .{ .w = 0, .h = 0 };
-    pub const wrap: f32 = -1;
-    pub const fill: f32 = -2;
 };
 
 const Iterator = struct {
@@ -287,7 +257,9 @@ pub fn measure(self: *Element, avail: Size) Size {
     size.h = @max(size.h, 0);
 
     if (self.vtable.measure) |measure_impl|
-        self.content_size = measure_impl(self, size);
+        size = measure_impl(self, size);
+
+    self.content_size = size;
 
     if (self.desired_size.w > 0)
         self.content_size.w = self.desired_size.w - self.padding.left - self.padding.right;
@@ -381,6 +353,7 @@ pub fn init(context: *Context, name: []const u8, Child: type, flags: struct {
         .measure = if (@hasDecl(Child, "measure")) Child.measure else null,
         .arrange = if (@hasDecl(Child, "arrange")) Child.arrange else null,
         .draw = if (@hasDecl(Child, "draw")) Child.draw else null,
+        .drawDebug = if (UI_DEBUG) (if (@hasDecl(Child, "drawDebug")) Child.drawDebug else null) else {},
         .onEvent = if (@hasDecl(Child, "onEvent")) Child.onEvent else null,
         .deinit = if (@hasDecl(Child, "deinit")) Child.deinit else null,
     };
@@ -404,6 +377,38 @@ pub fn init(context: *Context, name: []const u8, Child: type, flags: struct {
     };
 }
 
+pub fn drawDebug(self: *Element) void {
+    if (!UI_DEBUG) return;
+
+    if (self.bounds_abs.w == 0 or self.bounds_abs.h == 0) return;
+
+    const context = self.context;
+
+    context.drawRectangleOutline(self.bounds_abs.round(), 3, .red);
+    context.drawRectangleOutline(self.contentRect().round(), 2, .green);
+
+    var text_buffer: [128]u8 = undefined;
+    const text = std.mem.print(&text_buffer, "{f}", .{self.bounds_abs.size()}) catch unreachable;
+    const text_size = context.font.sizeText(.{ .text = text });
+
+    context.drawRectangle(.{
+        .x = self.bounds_abs.x,
+        .y = self.bounds_abs.y,
+        .w = text_size.w + 2,
+        .h = text_size.h + 2,
+    }, .red);
+
+    context.font.draw(.{
+        .text = text,
+        .pos = context.offset.add(.{ .x = self.bounds_abs.x + 1, .y = self.bounds_abs.y + 1 }),
+        .shader = context.font_shader,
+        .batch = context.sprite_batch,
+    }) catch unreachable;
+
+    if (self.vtable.drawDebug) |draw_impl|
+        draw_impl(self);
+}
+
 pub fn draw(self: *Element) void {
     if (!self.flags.visible) return;
 
@@ -413,17 +418,14 @@ pub fn draw(self: *Element) void {
     if (self.vtable.draw) |draw_impl|
         draw_impl(self);
 
-    if (UI_DEBUG and Context.debug) blk: {
-        if (self.bounds_abs.w == 0 or self.bounds_abs.h == 0) break :blk;
-        self.context.drawRectangleOutline(self.bounds_abs.round(), 3, .red);
-        self.context.drawRectangleOutline(self.contentRect().round(), 2, .green);
-    }
-
     var c = self.children.first;
     while (c) |child| : (c = child.next) {
         const elem = Element.fromNode(child);
         elem.draw();
     }
+
+    if (Context.debug)
+        self.drawDebug();
 }
 
 pub fn hitTest(self: *Element, pos: Vec2) ?*Element {

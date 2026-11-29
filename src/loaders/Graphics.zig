@@ -22,11 +22,12 @@ pub fn load(self: *const Self) !void {
         .fullscreen = self.fullscreen,
         .real_fullscreen = self.real_fullscreen,
     });
-    log.debug("Init graphics context", .{});
 }
 
 pub fn unload(_: *const Self) void {
     graphics.Context.deinit();
+}
 
-    log.debug("Deinit graphics context", .{});
+pub fn format(_: Self, writer: anytype) !void {
+    try writer.print("Graphics context", .{});
 }

@@ -93,14 +93,8 @@ var mouse_pos: Vec2 = .{};
 pub fn cursorPosCallback(_: ?*glfw.Window, x: f64, y: f64) callconv(.c) void {
     mouse_pos = .{ .x = @floatCast(x), .y = @floatCast(y) };
 
-    if (mouse_pos.x < 0)
-        mouse_pos.x = 0;
-    if (mouse_pos.y < 0)
-        mouse_pos.y = 0;
-    if (mouse_pos.x > graphics.Context.instance.size.x)
-        mouse_pos.x = graphics.Context.instance.size.x;
-    if (mouse_pos.y > graphics.Context.instance.size.y)
-        mouse_pos.y = graphics.Context.instance.size.y;
+    mouse_pos.x = std.math.clamp(mouse_pos.x, 0, graphics.Context.instance.size.w);
+    mouse_pos.y = std.math.clamp(mouse_pos.y, 0, graphics.Context.instance.size.h);
 
     EventManager.event_mouse_move.send(.{ .pos = mouse_pos }) catch |err| {
         @panic(@errorName(err));

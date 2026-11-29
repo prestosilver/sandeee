@@ -13,11 +13,12 @@ const Sprite = drawers.Sprite;
 
 const Color = math.Color;
 const Vec2 = math.Vec2;
+const Size = math.Size;
 const Vec3 = math.Vec3;
 const Rect = math.Rect;
 
+const ShaderManager = util.ShaderManager;
 const VertArray = util.VertArray;
-const Shader = util.Shader;
 const Font = util.Font;
 const graphics = util.graphics;
 const allocator = util.allocator;
@@ -106,8 +107,8 @@ pub const WindowData = struct {
         } || if (options.is_steam) steam.Error else error{};
 
         const Vtable = struct {
-            draw: *const fn (*anyopaque, *Shader, *Rect, *Font, *WindowProps) DrawError!void,
-            click: *const fn (*anyopaque, Vec2, Vec2, i32, ClickKind) events.input.EventMouseClick.Error!void,
+            draw: *const fn (*anyopaque, *Rect, *Font, *WindowProps) DrawError!void,
+            click: *const fn (*anyopaque, Size, Vec2, i32, ClickKind) events.input.EventMouseClick.Error!void,
             scroll: *const fn (*anyopaque, f32, f32) events.input.EventMouseScroll.Error!void,
             key: *const fn (*anyopaque, i32, i32, bool) events.input.EventKeyDown.Error!void,
             char: *const fn (*anyopaque, []const u8, i32) events.input.EventKeyChar.Error!void,
@@ -121,7 +122,6 @@ pub const WindowData = struct {
         };
 
         pub var scroll_sp: [4]Sprite = undefined;
-        pub var shader: *Shader = undefined;
 
         props: WindowProps,
 
@@ -134,18 +134,20 @@ pub const WindowData = struct {
             if (self.props.scroll) |scroll_data| {
                 if (scroll_data.maxy <= 0) return;
 
+                const shader = ShaderManager.get("base");
+
                 const scroll_pc = scroll_data.value / scroll_data.maxy;
 
-                scroll_sp[1].data.size.y = bnds.h - scroll_data.offset_start - (20 * 2 - 2) + 2;
+                scroll_sp[1].data.size.h = bnds.h - scroll_data.offset_start - (20 * 2 - 2) + 2;
 
-                try SpriteBatch.global.draw(Sprite, &scroll_sp[0], shader, .{ .x = bnds.x + bnds.w - 20, .y = bnds.y + scroll_data.offset_start });
-                try SpriteBatch.global.draw(Sprite, &scroll_sp[1], shader, .{ .x = bnds.x + bnds.w - 20, .y = bnds.y + scroll_data.offset_start + 20 });
-                try SpriteBatch.global.draw(Sprite, &scroll_sp[2], shader, .{ .x = bnds.x + bnds.w - 20, .y = bnds.y + bnds.h - 20 + 2 });
-                try SpriteBatch.global.draw(Sprite, &scroll_sp[3], shader, .{ .x = bnds.x + bnds.w - 20, .y = (bnds.h - scroll_data.offset_start - (20 * 2) - 30 + 4) * scroll_pc + bnds.y + scroll_data.offset_start + 20 - 2 });
+                try SpriteBatch.global.draw(Sprite, &scroll_sp[0], shader.?, .{ .x = bnds.x + bnds.w - 20, .y = bnds.y + scroll_data.offset_start });
+                try SpriteBatch.global.draw(Sprite, &scroll_sp[1], shader.?, .{ .x = bnds.x + bnds.w - 20, .y = bnds.y + scroll_data.offset_start + 20 });
+                try SpriteBatch.global.draw(Sprite, &scroll_sp[2], shader.?, .{ .x = bnds.x + bnds.w - 20, .y = bnds.y + bnds.h - 20 + 2 });
+                try SpriteBatch.global.draw(Sprite, &scroll_sp[3], shader.?, .{ .x = bnds.x + bnds.w - 20, .y = (bnds.h - scroll_data.offset_start - (20 * 2) - 30 + 4) * scroll_pc + bnds.y + scroll_data.offset_start + 20 - 2 });
             }
         }
 
-        pub fn draw(self: *Self, font_shader: *Shader, bnds: *Rect, font: *Font) !void {
+        pub fn draw(self: *Self, bnds: *Rect, font: *Font) !void {
             if (self.props.scroll) |*scroll_data| {
                 if (scroll_data.value > scroll_data.maxy)
                     scroll_data.value = scroll_data.maxy;
@@ -153,7 +155,7 @@ pub const WindowData = struct {
                     scroll_data.value = 0;
             }
 
-            try self.vtable.draw(self.ptr, font_shader, bnds, font, &self.props);
+            try self.vtable.draw(self.ptr, bnds, font, &self.props);
             try self.drawScroll(bnds);
         }
 
@@ -173,11 +175,11 @@ pub const WindowData = struct {
             return self.vtable.char(self.ptr, codepoint, mods);
         }
 
-        pub fn click(self: *Self, size: Vec2, mousepos: Vec2, btn: i32, kind: ClickKind) !void {
+        pub fn click(self: *Self, size: Size, mousepos: Vec2, btn: i32, kind: ClickKind) !void {
             if (kind == .down) {
                 if (self.props.scroll) |*scroll_data| {
-                    if (mousepos.x > size.x - 28 and mousepos.x < size.x and mousepos.y > scroll_data.offset_start + 14) {
-                        const pc = (mousepos.y - 14 - scroll_data.offset_start) / (size.y - 28 - scroll_data.offset_start);
+                    if (mousepos.x > size.w - 28 and mousepos.x < size.h and mousepos.y > scroll_data.offset_start + 14) {
+                        const pc = (mousepos.y - 14 - scroll_data.offset_start) / (size.h - 28 - scroll_data.offset_start);
                         scroll_data.value = std.math.round(scroll_data.maxy * pc);
                         self.scrolling = true;
                         return;
@@ -247,14 +249,13 @@ pub const WindowData = struct {
             const gen = struct {
                 fn drawImpl(
                     pointer: *anyopaque,
-                    font_shader: *Shader,
                     bnds: *Rect,
                     font: *Font,
                     props: *WindowProps,
                 ) !void {
                     const self: Ptr = @ptrCast(@alignCast(pointer));
 
-                    return @call(.always_inline, ptr_info.pointer.child.draw, .{ self, font_shader, bnds, font, props });
+                    return @call(.always_inline, ptr_info.pointer.child.draw, .{ self, bnds, font, props });
                 }
 
                 fn deinitImpl(pointer: *anyopaque) void {
@@ -279,7 +280,7 @@ pub const WindowData = struct {
                     }
                 }
 
-                fn clickImpl(pointer: *anyopaque, size: Vec2, pos: Vec2, btn: c_int, click_kind: ClickKind) !void {
+                fn clickImpl(pointer: *anyopaque, size: Size, pos: Vec2, btn: c_int, click_kind: ClickKind) !void {
                     if (std.meta.hasMethod(child_t, "click")) {
                         const self: Ptr = @ptrCast(@alignCast(pointer));
 
@@ -472,7 +473,7 @@ pub const WindowData = struct {
         }
     }
 
-    pub fn drawName(self: *WindowData, shader: *Shader, font: *Font) !void {
+    pub fn drawName(self: *WindowData, font: *Font) !void {
         if (self.min) return;
 
         const color = if (self.active)
@@ -481,7 +482,6 @@ pub const WindowData = struct {
             Color{ .r = 0.75, .g = 0.75, .b = 0.75 };
 
         try font.draw(.{
-            .shader = shader,
             .text = self.contents.props.info.name,
             .pos = .{ .x = self.pos.x + 9, .y = self.pos.y + 8 },
             .color = color,
@@ -490,12 +490,12 @@ pub const WindowData = struct {
         });
     }
 
-    pub fn drawContents(self: *WindowData, shader: *Shader, font: *Font) !void {
+    pub fn drawContents(self: *WindowData, font: *Font) !void {
         const desk_size = graphics.Context.instance.size;
 
         if (self.full) {
-            self.pos.w = desk_size.x;
-            self.pos.h = desk_size.y - 38;
+            self.pos.w = desk_size.w;
+            self.pos.h = desk_size.h - 38;
             self.pos.x = 0;
             self.pos.y = 0;
         }
@@ -507,6 +507,8 @@ pub const WindowData = struct {
         bnds.w -= 12;
         bnds.h -= 40;
 
+        const shader = ShaderManager.get("base").?;
+
         try SpriteBatch.global.addEntry(&.{
             .texture = .none,
             .verts = try VertArray.init(0),
@@ -514,7 +516,7 @@ pub const WindowData = struct {
             .clear = self.contents.props.clear_color,
         });
 
-        try self.contents.draw(shader, &bnds, font);
+        try self.contents.draw(&bnds, font);
     }
 
     pub fn scissor(self: *const WindowData) Rect {

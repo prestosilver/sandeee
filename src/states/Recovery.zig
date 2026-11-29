@@ -22,6 +22,7 @@ const audio = util.audio;
 
 const Color = math.Color;
 const Vec2 = math.Vec2;
+const Size = math.Size;
 const Vec3 = math.Vec3;
 
 const EventManager = events.EventManager;
@@ -38,9 +39,7 @@ const RecoveryChoice = struct {
     disk: []const u8 = "",
 };
 
-shader: *Shader,
 face: *Font,
-font_shader: *Shader,
 blip_sound: *audio.Sound,
 select_sound: *audio.Sound,
 
@@ -175,12 +174,11 @@ const CONFIRM = [_][*:0]const u8{
     "N No",
 };
 
-pub fn draw(self: *GSRecovery, _: Vec2) !void {
+pub fn draw(self: *GSRecovery, _: Size) !void {
     var y: f32 = 100;
 
     const title_text = "BootEEE v_" ++ strings.BOOTEEE_VERSION_TEXT;
     try self.face.draw(.{
-        .shader = self.font_shader,
         .text = title_text,
         .pos = .{ .x = 100, .y = y },
         .color = .{ .r = 1, .g = 1, .b = 1 },
@@ -188,7 +186,6 @@ pub fn draw(self: *GSRecovery, _: Vec2) !void {
     y += self.face.size * 1;
 
     try self.face.draw(.{
-        .shader = self.font_shader,
         .text = self.status,
         .pos = .{ .x = 100, .y = y },
         .color = .{ .r = 1, .g = 1, .b = 1 },
@@ -205,7 +202,6 @@ pub fn draw(self: *GSRecovery, _: Vec2) !void {
             unreachable;
 
         try self.face.draw(.{
-            .shader = self.font_shader,
             .text = prompt,
             .pos = .{ .x = 100, .y = y },
             .color = TEXT_COLOR,
@@ -225,7 +221,6 @@ pub fn draw(self: *GSRecovery, _: Vec2) !void {
             defer allocator.free(line);
 
             try self.face.draw(.{
-                .shader = self.font_shader,
                 .text = line,
                 .pos = .{ .x = 100, .y = y },
                 .color = TEXT_COLOR,
@@ -242,7 +237,6 @@ pub fn draw(self: *GSRecovery, _: Vec2) !void {
             }
 
             try self.face.draw(.{
-                .shader = self.font_shader,
                 .text = line,
                 .pos = .{ .x = 100, .y = y },
                 .color = TEXT_COLOR,
@@ -259,7 +253,6 @@ pub fn draw(self: *GSRecovery, _: Vec2) !void {
             }
 
             try self.face.draw(.{
-                .shader = self.font_shader,
                 .text = line,
                 .pos = .{ .x = 100, .y = y },
                 .color = TEXT_COLOR,

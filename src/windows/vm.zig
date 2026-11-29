@@ -17,8 +17,10 @@ const Sprite = drawers.Sprite;
 const Rect = math.Rect;
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
+const Size = math.Size;
 const Color = math.Color;
 
+const ShaderManager = util.ShaderManager;
 const SpriteBatch = util.SpriteBatch;
 const VertArray = util.VertArray;
 const Texture = util.Texture;
@@ -31,7 +33,7 @@ const log = util.log;
 const Vm = system.Vm;
 const files = system.files;
 
-const DEFAULT_SIZE: Vec2 = .{ .x = 600, .y = 400 };
+const DEFAULT_SIZE: Size = .{ .w = 600, .h = 400 };
 
 const WindowId = u8;
 
@@ -47,9 +49,8 @@ pub const VMData = struct {
     arraybuffer: zgl.Buffer,
 
     spritebatch: SpriteBatch,
-    size: Vec2,
+    size: Size,
 
-    font_shader: ?*Shader = null,
     font: ?*Font = null,
 
     id: WindowId,
@@ -69,7 +70,7 @@ pub const VMData = struct {
         title_ptr: ?*[]const u8 = null,
         set_title: ?[]const u8 = null,
         pos: ?Vec2 = null,
-        size: ?Vec2 = null,
+        size: ?Size = null,
         min_size: ?Vec2 = null,
         max_size: ?Vec2 = null,
         color: ?Color = null,
@@ -91,21 +92,20 @@ pub const VMData = struct {
             Sprite,
             &.atlas(texture, .{
                 .source = src,
-                .size = .{ .x = dst.w, .y = dst.h },
+                .size = dst.size(),
             }),
             self.shader,
-            .{ .x = dst.x, .y = dst.y },
+            dst.location().toVec3(),
         );
     }
 
     pub fn addText(self: *VMData, dst: Vec2, text: []const u8) !void {
-        if (self.font == null or self.font_shader == null)
+        if (self.font == null)
             return;
 
         try self.font.?.draw(
             .{
                 .batch = &self.spritebatch,
-                .shader = self.font_shader.?,
                 .pos = dst,
                 .text = text,
             },
@@ -117,17 +117,31 @@ pub const VMData = struct {
             graphics.Context.makeCurrent();
             defer graphics.Context.makeNotCurrent();
 
-            if (self.texture.size.x != self.size.x or
-                self.texture.size.y != self.size.y)
+            if (self.texture.size.w != self.size.w or
+                self.texture.size.h != self.size.h)
             {
                 const old_renderbuffer: zgl.Renderbuffer = @fromBackingInt(@intCast(zgl.getInteger(.renderbuffer_binding)));
                 defer old_renderbuffer.bind(.buffer);
 
                 self.renderbuffer.bind(.buffer);
-                self.renderbuffer.storage(.buffer, .depth_stencil, @intFromFloat(self.size.x), @intFromFloat(self.size.y));
+                self.renderbuffer.storage(
+                    .buffer,
+                    .depth_stencil,
+                    @intFromFloat(self.size.w),
+                    @intFromFloat(self.size.h),
+                );
 
                 self.texture.tex.bind(.@"2d");
-                zgl.textureImage2D(.@"2d", 0, .rgba, @intFromFloat(self.size.x), @intFromFloat(self.size.y), .rgba, .unsigned_byte, null);
+                zgl.textureImage2D(
+                    .@"2d",
+                    0,
+                    .rgba,
+                    @intFromFloat(self.size.w),
+                    @intFromFloat(self.size.h),
+                    .rgba,
+                    .unsigned_byte,
+                    null,
+                );
 
                 self.texture.size = self.size;
             }
@@ -138,9 +152,9 @@ pub const VMData = struct {
             self.framebuffer.bind(.buffer);
 
             const old_size = graphics.Context.instance.size;
-            defer graphics.Context.resize(@intFromFloat(old_size.x), @intFromFloat(old_size.y));
+            defer graphics.Context.resize(@intFromFloat(old_size.w), @intFromFloat(old_size.h));
 
-            graphics.Context.resize(@intFromFloat(self.size.x), @intFromFloat(self.size.y));
+            graphics.Context.resize(@intFromFloat(self.size.w), @intFromFloat(self.size.h));
 
             try self.spritebatch.render();
         }
@@ -158,7 +172,7 @@ pub const VMData = struct {
         });
     }
 
-    pub fn draw(self: *Self, font_shader: *Shader, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
+    pub fn draw(self: *Self, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
         props.close = self.tags.should_close;
         self.tags.title_ptr = &props.info.name;
 
@@ -177,8 +191,8 @@ pub const VMData = struct {
         }
 
         if (self.tags.size) |target_size| {
-            bnds.w = target_size.x;
-            bnds.h = target_size.y;
+            bnds.w = target_size.w;
+            bnds.h = target_size.h;
 
             self.tags.size = null;
         }
@@ -201,15 +215,14 @@ pub const VMData = struct {
             self.tags.color = null;
         }
 
-        self.font_shader = font_shader;
         self.font = font;
 
         try SpriteBatch.global.draw(Sprite, &.override(self.texture, .{
             .source = .{ .y = 1, .w = 1, .h = -1 },
-            .size = .{ .x = bnds.w, .y = bnds.h },
-        }), self.shader, .{ .x = bnds.x, .y = bnds.y });
+            .size = bnds.size(),
+        }), self.shader, bnds.location().toVec3());
 
-        self.size = .{ .x = bnds.w, .y = bnds.h };
+        self.size = bnds.size();
 
         self.time += 1.0 / 60.0;
         if (self.time > 1.0) {
@@ -232,7 +245,6 @@ pub const VMData = struct {
                 });
 
                 try font.draw(.{
-                    .shader = font_shader,
                     .text = val,
                     .pos = .{ .x = bnds.x, .y = bnds.y + y },
                 });
@@ -244,7 +256,6 @@ pub const VMData = struct {
                 const val = try std.mem.print(&val_buf, "FRAME: {}", .{self.total_counter});
 
                 try font.draw(.{
-                    .shader = font_shader,
                     .text = val,
                     .pos = .{ .x = bnds.x, .y = bnds.y + y },
                 });
@@ -256,7 +267,6 @@ pub const VMData = struct {
                 const val = try std.mem.print(&val_buf, "FPS: {}", .{@as(i32, @intFromFloat(self.fps))});
 
                 try font.draw(.{
-                    .shader = font_shader,
                     .text = val,
                     .pos = .{ .x = bnds.x, .y = bnds.y + y },
                 });
@@ -282,7 +292,7 @@ pub const VMData = struct {
         }
     }
 
-    pub fn click(self: *Self, _: Vec2, pos: Vec2, btn: i32, kind: events.input.ClickKind) !void {
+    pub fn click(self: *Self, _: Size, pos: Vec2, btn: i32, kind: events.input.ClickKind) !void {
         if (kind == .down)
             self.mousebtn = btn
         else if (kind == .up)
@@ -315,7 +325,7 @@ pub const VMData = struct {
     }
 };
 
-pub fn init(shader: *Shader) !Window.Data.WindowContents {
+pub fn init() !Window.Data.WindowContents {
     const self = try allocator.create(VMData);
 
     {
@@ -329,7 +339,7 @@ pub fn init(shader: *Shader) !Window.Data.WindowContents {
         texture.parameter(.min_filter, .nearest);
         texture.parameter(.mag_filter, .nearest);
 
-        zgl.textureImage2D(.@"2d", 0, .rgba, DEFAULT_SIZE.x, DEFAULT_SIZE.y, .rgba, .unsigned_byte, null);
+        zgl.textureImage2D(.@"2d", 0, .rgba, DEFAULT_SIZE.w, DEFAULT_SIZE.h, .rgba, .unsigned_byte, null);
 
         const vab = zgl.genBuffer();
         errdefer vab.delete();
@@ -341,7 +351,7 @@ pub fn init(shader: *Shader) !Window.Data.WindowContents {
             const old_renderbuffer: zgl.Renderbuffer = @fromBackingInt(@intCast(zgl.getInteger(.renderbuffer_binding)));
             defer old_renderbuffer.bind(.buffer);
 
-            rbo.storage(.buffer, .depth_stencil, DEFAULT_SIZE.x, DEFAULT_SIZE.y);
+            rbo.storage(.buffer, .depth_stencil, DEFAULT_SIZE.w, DEFAULT_SIZE.h);
         }
 
         const fbo = zgl.genFramebuffer();
@@ -367,7 +377,7 @@ pub fn init(shader: *Shader) !Window.Data.WindowContents {
 
         self.* = .{
             .id = VMData.last_id,
-            .shader = shader,
+            .shader = ShaderManager.get("base").?,
             .size = DEFAULT_SIZE,
             .spritebatch = .{ .size = &self.texture.size },
             .texture = .{ .size = DEFAULT_SIZE, .tex = texture, .buffer = &.{} },

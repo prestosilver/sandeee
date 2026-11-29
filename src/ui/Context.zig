@@ -23,6 +23,7 @@ const Sprite = drawers.Sprite;
 const Color = math.Color;
 const IVec2 = math.IVec2;
 const Vec2 = math.Vec2;
+const Size = math.Size;
 const Rect = math.Rect;
 
 const CLIP_STACK_MAX = 32;
@@ -175,23 +176,26 @@ pub fn drawSprite(self: *Context, sprite: *const Sprite, position: Vec2) void {
 }
 
 pub fn drawRectangle(self: *Context, bounds: Rect, color: Color) void {
+    const rounded = bounds.round();
     self.sprite_batch.draw(
         Sprite,
         &.atlas("white", .{
             .source = .{ .w = 1, .h = 1 },
-            .size = .{ .x = bounds.w, .y = bounds.h },
+            .size = rounded.size(),
             .color = color,
         }),
         self.shader,
-        .{ .x = bounds.x + self.offset.x, .y = bounds.y + self.offset.y },
+        rounded.location().add(self.offset).toVec3(),
     ) catch @panic("todo");
 }
 
 pub fn drawRectangleOutline(self: *Context, bounds: Rect, thickness: f32, color: Color) void {
-    self.drawRectangle(.{ .x = bounds.x, .y = bounds.y, .w = bounds.w, .h = thickness }, color);
-    self.drawRectangle(.{ .x = bounds.x, .y = bounds.y, .w = thickness, .h = bounds.h }, color);
-    self.drawRectangle(.{ .x = bounds.x, .y = bounds.y + bounds.h - thickness, .w = bounds.w, .h = thickness }, color);
-    self.drawRectangle(.{ .x = bounds.x + bounds.w - thickness, .y = bounds.y, .w = thickness, .h = bounds.h }, color);
+    const rounded = bounds.round();
+
+    self.drawRectangle(.{ .x = rounded.x, .y = rounded.y, .w = rounded.w, .h = thickness }, color);
+    self.drawRectangle(.{ .x = rounded.x, .y = rounded.y, .w = thickness, .h = rounded.h }, color);
+    self.drawRectangle(.{ .x = rounded.x, .y = rounded.y + rounded.h - thickness, .w = rounded.w, .h = thickness }, color);
+    self.drawRectangle(.{ .x = rounded.x + rounded.w - thickness, .y = rounded.y, .w = thickness, .h = rounded.h }, color);
 }
 
 pub fn drawHLine(self: *Context, pos: Vec2, width: f32, color: Color) void {
@@ -332,8 +336,6 @@ pub fn draw(self: *Context, offset: Vec2) void {
 
 pub fn mouseWheel(self: *Context, delta: Vec2) void {
     const hovered = self.hovered orelse return;
-
-    std.log.info("fdsa", .{});
 
     var event: Event = .{
         .kind = .mouse_wheel,
@@ -546,7 +548,11 @@ fn getFieldNames(comptime cfg: anytype, comptime root: []const u8) [getWrapperIt
 
 fn getFieldTypes(comptime cfg: anytype) [getWrapperItems(cfg)]type {
     var result: [getWrapperItems(cfg)]type = undefined;
-    result[0] = @field(ui, cfg.kind);
+
+    result[0] = if (@hasField(@TypeOf(cfg), "kind"))
+        @field(ui, cfg.kind)
+    else
+        Element;
 
     if (!@hasField(@TypeOf(cfg), "children")) return result;
 
@@ -575,7 +581,7 @@ fn toValue(comptime T: type, comptime value: anytype) T {
     }
 
     if (T == ?Sprite or T == Sprite) {
-        const size = toValue(Vec2, value.size);
+        const size = toValue(Size, value.size);
         const source = toValue(Rect, value.source);
 
         if (@hasField(@TypeOf(value), "atlas"))
@@ -594,9 +600,25 @@ fn toValue(comptime T: type, comptime value: anytype) T {
 }
 
 fn setupChildren(self: *Context, wrapper: anytype, root_elem: *Element, comptime root_name: []const u8, comptime cfg: anytype) void {
-    const RootType = @field(ui, cfg.kind);
-    const elem: *RootType = @fieldParentPtr("base", root_elem);
-    elem.init(self, root_name);
+    const RootType =
+        if (@hasField(@TypeOf(cfg), "kind"))
+            @field(ui, cfg.kind)
+        else
+            Element;
+
+    var elem: *RootType = undefined;
+
+    if (@hasField(@TypeOf(cfg), "kind")) {
+        elem = @fieldParentPtr("base", root_elem);
+        elem.init(self, root_name);
+    } else {
+        elem = root_elem;
+        elem.* = .{
+            .context = self,
+            .id = .next(self),
+            .name = root_name,
+        };
+    }
 
     const cfg_info = @typeInfo(@TypeOf(cfg));
 
@@ -606,8 +628,9 @@ fn setupChildren(self: *Context, wrapper: anytype, root_elem: *Element, comptime
             continue;
 
         const root_flags = if (@hasField(RootType, "flags")) .{&elem.flags} else .{};
+        const base_flags = if (@hasField(RootType, "base")) .{ &elem.base, &elem.base.flags } else .{};
 
-        inline for (.{ &elem.base, &elem.base.flags, elem } ++ root_flags) |container| {
+        inline for (.{elem} ++ base_flags ++ root_flags) |container| {
             if (@hasField(@TypeOf(container.*), name)) {
                 @field(container.*, name) = toValue(
                     @TypeOf(@field(container.*, name)),
@@ -661,7 +684,12 @@ pub fn Wrapper(comptime cfg: anytype) type {
         }
 
         pub fn getElem(self: *Self, comptime name: []const u8) *Element {
-            return &@field(self.elems, name).base;
+            const child = &@field(self.elems, name);
+
+            if (@TypeOf(child) == *Element)
+                return child;
+
+            return &child.base;
         }
 
         pub fn init(

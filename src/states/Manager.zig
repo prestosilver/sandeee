@@ -11,6 +11,7 @@ const loaders = @import("../loaders.zig");
 const ClickKind = events.input.ClickKind;
 
 const Vec2 = math.Vec2;
+const Size = math.Size;
 
 pub const GameState = struct {
     const Self = @This();
@@ -39,7 +40,7 @@ pub const GameState = struct {
     pub const Vtable = struct {
         setup: *const fn (*anyopaque) StateSetupError!void,
         deinit: *const fn (*anyopaque) void,
-        draw: *const fn (*anyopaque, Vec2) StateDrawError!void,
+        draw: *const fn (*anyopaque, Size) StateDrawError!void,
         refresh: *const fn (*anyopaque) StateUpdateError!void,
         update: *const fn (*anyopaque, f32) StateUpdateError!void,
         keypress: *const fn (*anyopaque, c_int, c_int, bool) (events.input.EventKeyDown.Error || events.input.EventKeyUp.Error)!void,
@@ -69,7 +70,7 @@ pub const GameState = struct {
         return state.vtable.refresh(state.ptr);
     }
 
-    pub fn draw(state: *Self, size: Vec2) StateDrawError!void {
+    pub fn draw(state: *Self, size: Size) StateDrawError!void {
         return state.vtable.draw(state.ptr, size);
     }
 
@@ -127,7 +128,7 @@ pub const GameState = struct {
                 }
             }
 
-            fn drawImpl(pointer: *anyopaque, size: Vec2) StateDrawError!void {
+            fn drawImpl(pointer: *anyopaque, size: Size) StateDrawError!void {
                 if (std.meta.hasMethod(child_t, "draw")) {
                     const self: Ptr = @ptrCast(@alignCast(pointer));
 

@@ -20,7 +20,7 @@
                     .sprite = .{
                         .atlas = "email-logo",
                         .source = .{ .w = 1, .h = 1 },
-                        .size = .{ .x = 256, .y = 72 },
+                        .size = .{ .w = 256, .h = 72 },
                     },
                 },
                 .error_message = .{
@@ -65,8 +65,6 @@
             .kind = "Panel",
 
             .visible = false,
-            .expand_w = true,
-            .expand_h = true,
 
             .direction = .row,
             .content_align = .center,

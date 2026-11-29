@@ -26,7 +26,6 @@
             ,
         },
         .spacer = .{
-            .kind = "Label",
             .expand_h = true,
         },
         .bottom = .{

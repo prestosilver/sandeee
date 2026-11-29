@@ -8,11 +8,13 @@ const math = @import("../math.zig");
 const sandeee_data = @import("../data.zig");
 
 const Color = math.Color;
+const Size = math.Size;
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
 const Rect = math.Rect;
 
 const TextureManager = util.TextureManager;
+const ShaderManager = util.ShaderManager;
 const SpriteBatch = util.SpriteBatch;
 const VertArray = util.VertArray;
 const Texture = util.Texture;
@@ -39,7 +41,7 @@ pub const Char = struct {
     bearing: Vec2,
     ax: f32,
     ay: f32,
-    size: Vec2,
+    size: Size,
 };
 
 pub fn init(path: []const u8) !Font {
@@ -61,7 +63,7 @@ pub fn initMem(data: []const u8) !Font {
     const char_width: usize = @intCast(data[4]);
     const char_height: usize = @intCast(data[5]);
 
-    const atlas_size = Vec2{ .x = 128 * @as(f32, @floatFromInt(char_width)), .y = 2 * @as(f32, @floatFromInt(char_height)) };
+    const atlas_size = Size{ .w = 128 * @as(f32, @floatFromInt(char_width)), .h = 2 * @as(f32, @floatFromInt(char_height)) };
 
     var chars: [256]Char = std.mem.zeroes([256]Char);
 
@@ -70,7 +72,7 @@ pub fn initMem(data: []const u8) !Font {
     // bind and size image
     texture.bind(.@"2d");
     zgl.pixelStore(.unpack_alignment, 1);
-    zgl.textureImage2D(.@"2d", 0, .red, @intFromFloat(atlas_size.x), @intFromFloat(atlas_size.y), .rgba, .unsigned_byte, null);
+    zgl.textureImage2D(.@"2d", 0, .red, @intFromFloat(atlas_size.w), @intFromFloat(atlas_size.h), .rgba, .unsigned_byte, null);
 
     // set some params for the fonts texture
     texture.parameter(.min_filter, .nearest);
@@ -85,18 +87,18 @@ pub fn initMem(data: []const u8) !Font {
 
         chars[i + 128] = Char{
             .size = .{
-                .x = @floatFromInt(char_width * 2),
-                .y = @floatFromInt(char_height * 2),
+                .w = @floatFromInt(char_width * 2),
+                .h = @floatFromInt(char_height * 2),
             },
             .bearing = .{
                 .y = @floatFromInt(data[6] * 2),
             },
             .ax = @floatFromInt(char_width * 2 - 4),
             .ay = 0,
-            .tx = @as(f32, @floatFromInt(x)) / atlas_size.x,
+            .tx = @as(f32, @floatFromInt(x)) / atlas_size.w,
             .ty = 0.5,
-            .tw = @as(f32, @floatFromInt(char_width)) / atlas_size.x,
-            .th = @as(f32, @floatFromInt(char_height)) / atlas_size.y,
+            .tw = @as(f32, @floatFromInt(char_width)) / atlas_size.w,
+            .th = @as(f32, @floatFromInt(char_height)) / atlas_size.h,
         };
 
         char_start = 4 + 3 + (char_width * char_height * (i + 128));
@@ -105,18 +107,18 @@ pub fn initMem(data: []const u8) !Font {
 
         chars[i] = Char{
             .size = .{
-                .x = @floatFromInt(char_width * 2),
-                .y = @floatFromInt(char_height * 2),
+                .w = @floatFromInt(char_width * 2),
+                .h = @floatFromInt(char_height * 2),
             },
             .bearing = .{
                 .y = @floatFromInt(data[6] * 2),
             },
             .ax = @floatFromInt(char_width * 2 - 4),
             .ay = 0,
-            .tx = @as(f32, @floatFromInt(x)) / atlas_size.x,
+            .tx = @as(f32, @floatFromInt(x)) / atlas_size.w,
             .ty = 0,
-            .tw = @as(f32, @floatFromInt(char_width)) / atlas_size.x,
-            .th = @as(f32, @floatFromInt(char_height)) / atlas_size.y,
+            .tw = @as(f32, @floatFromInt(char_width)) / atlas_size.w,
+            .th = @as(f32, @floatFromInt(char_height)) / atlas_size.h,
         };
 
         x += char_width;
@@ -135,9 +137,9 @@ pub fn initMem(data: []const u8) !Font {
 }
 
 pub const drawParams = struct {
-    shader: *Shader,
     pos: Vec2,
     text: []const u8,
+    shader: ?*Shader = null,
     batch: ?*SpriteBatch = null,
     origin: ?*Vec2 = null,
     scale: f32 = 1,
@@ -149,6 +151,7 @@ pub const drawParams = struct {
 
 pub fn draw(self: *Font, params: drawParams) !void {
     const batch = params.batch orelse &SpriteBatch.global;
+    const shader = params.shader orelse ShaderManager.get("font").?;
 
     var pos = if (params.origin) |orig| orig.* else params.pos;
     var srect = Rect{ .w = 1, .h = 1 };
@@ -205,8 +208,8 @@ pub fn draw(self: *Font, params: drawParams) !void {
             &self.chars[ach]
         else
             &self.chars[0x00];
-        const w = char.size.x * params.scale;
-        const h = char.size.y * params.scale;
+        const w = char.size.w * params.scale;
+        const h = char.size.h * params.scale;
         var xpos = pos.x + char.bearing.x * params.scale;
         const ypos = pos.y + char.bearing.y * params.scale;
         srect.x = char.tx;
@@ -278,7 +281,7 @@ pub fn draw(self: *Font, params: drawParams) !void {
     try batch.addEntry(&.{
         .texture = .{ .texture = self.tex },
         .verts = vert_array,
-        .shader = params.shader.*,
+        .shader = shader.*,
     });
 }
 
@@ -290,7 +293,7 @@ pub const sizeParams = struct {
     newlines: bool = true,
 };
 
-pub fn sizeText(self: *Font, params: sizeParams) Vec2 {
+pub fn sizeText(self: *Font, params: sizeParams) Size {
     var pos: Vec2 = .{
         .x = 0,
         .y = 0,
@@ -355,8 +358,8 @@ pub fn sizeText(self: *Font, params: sizeParams) Vec2 {
     pos.y += self.size * params.scale;
 
     return .{
-        .x = @min(maxx, params.wrap orelse maxx),
-        .y = pos.y,
+        .w = @min(maxx, params.wrap orelse maxx),
+        .h = pos.y,
     };
 }
 

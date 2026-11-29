@@ -20,9 +20,11 @@ const Popup = drawers.Popup;
 
 const Rect = math.Rect;
 const Vec2 = math.Vec2;
+const Size = math.Size;
 const Color = math.Color;
 
 const TextureManager = util.TextureManager;
+const ShaderManager = util.ShaderManager;
 const SpriteBatch = util.SpriteBatch;
 const HttpClient = util.HttpClient;
 const Texture = util.Texture;
@@ -542,7 +544,7 @@ pub const WebData = struct {
         const fconts = try self.getConts(url);
         defer allocator.free(fconts);
 
-        const texture = TextureManager.instance.get(target).?;
+        const texture = TextureManager.get(target).?;
 
         try texture.loadMem(fconts);
         try texture.upload();
@@ -679,7 +681,7 @@ pub const WebData = struct {
         allocator.destroy(conts);
     }
 
-    pub fn draw(self: *Self, font_shader: *Shader, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
+    pub fn draw(self: *Self, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
         self.bnds = bnds.*;
 
         if (props.scroll == null) {
@@ -733,7 +735,7 @@ pub const WebData = struct {
             texid[4] = 0;
             texid[5] = self.web_idx;
 
-            self.white_box.data.size.x = self.bnds.w;
+            self.white_box.data.size.w = self.bnds.w;
 
             // draw text
             while (iter.next()) |full_line| {
@@ -767,10 +769,10 @@ pub const WebData = struct {
 
                 if (std.mem.startsWith(u8, line, "[") and std.mem.endsWith(u8, line, "]")) {
                     if (self.add_imgs) {
-                        try TextureManager.instance.putMem(&texid, @embedFile("error.eia"));
+                        try TextureManager.putMem(&texid, @embedFile("error.eia"));
 
-                        TextureManager.instance.get(&texid).?.size =
-                            TextureManager.instance.get(&texid).?.size.div(4);
+                        TextureManager.get(&texid).?.size =
+                            TextureManager.get(&texid).?.size.div(4);
 
                         if (self.hide_urlbar) {
                             try self.loadimage(try self.path.child(line[1 .. line.len - 1]), try allocator.dupe(u8, &texid));
@@ -780,22 +782,22 @@ pub const WebData = struct {
                         }
                     }
 
-                    const size = TextureManager.instance.get(&texid).?.size.mul(2 * style.scale);
+                    const size = TextureManager.get(&texid).?.size.mul(2 * style.scale);
 
                     self.white_box.data.color = style.background;
-                    self.white_box.data.size.y = size.y;
+                    self.white_box.data.size.h = size.h;
                     try SpriteBatch.global.draw(Sprite, &self.white_box, self.shader, .{ .x = bnds.x, .y = bnds.y + 6 + pos.y });
 
                     switch (style.ali) {
                         .center => {
-                            const x = (web_width - size.x) / 2;
+                            const x = (web_width - size.w) / 2;
 
                             try SpriteBatch.global.draw(Sprite, &.atlas(&texid, .{
                                 .source = .{ .w = 1, .h = 1 },
                                 .size = size,
                             }), self.shader, .{ .x = bnds.x + 6 + x, .y = bnds.y + 6 + pos.y });
                             texid[4] += 1;
-                            pos.y += size.y;
+                            pos.y += size.h;
                         },
                         .left => {
                             try SpriteBatch.global.draw(Sprite, &.atlas(&texid, .{
@@ -803,17 +805,17 @@ pub const WebData = struct {
                                 .size = size,
                             }), self.shader, .{ .x = bnds.x + 6 + pos.x, .y = bnds.y + 6 + pos.y });
                             texid[4] += 1;
-                            pos.y += size.y;
+                            pos.y += size.h;
                         },
                         .right => {
-                            const x = web_width - size.x;
+                            const x = web_width - size.w;
 
                             try SpriteBatch.global.draw(Sprite, &.atlas(&texid, .{
                                 .source = .{ .w = 1, .h = 1 },
                                 .size = size,
                             }), self.shader, .{ .x = bnds.x + 6 + x, .y = bnds.y + 6 + pos.y });
                             texid[4] += 1;
-                            pos.y += size.y;
+                            pos.y += size.h;
                         },
                     }
 
@@ -843,25 +845,25 @@ pub const WebData = struct {
                             .left => {
                                 const link = WebData.WebLink{
                                     .url = url,
-                                    .pos = .{ .x = pos.x, .y = 2 + pos.y + props.scroll.?.value, .w = size.x + 4, .h = size.y + 2 },
+                                    .pos = .{ .x = pos.x, .y = 2 + pos.y + props.scroll.?.value, .w = size.w + 4, .h = size.h + 2 },
                                 };
                                 try self.links.append(link);
                             },
                             .center => {
-                                const x = (web_width - size.x) / 2;
+                                const x = (web_width - size.w) / 2;
 
                                 const link = WebData.WebLink{
                                     .url = url,
-                                    .pos = .{ .x = x, .y = 2 + pos.y + props.scroll.?.value, .w = size.x + 4, .h = size.y + 2 },
+                                    .pos = .{ .x = x, .y = 2 + pos.y + props.scroll.?.value, .w = size.w + 4, .h = size.h + 2 },
                                 };
                                 try self.links.append(link);
                             },
                             .right => {
-                                const x = (web_width - size.x) - 7;
+                                const x = (web_width - size.w) - 7;
 
                                 const link = WebData.WebLink{
                                     .url = url,
-                                    .pos = .{ .x = x, .y = 2 + pos.y + props.scroll.?.value, .w = size.x + 4, .h = size.y + 2 },
+                                    .pos = .{ .x = x, .y = 2 + pos.y + props.scroll.?.value, .w = size.w + 4, .h = size.h + 2 },
                                 };
                                 try self.links.append(link);
                             },
@@ -879,14 +881,13 @@ pub const WebData = struct {
                 const size = font.sizeText(.{ .text = aline, .scale = style.scale, .wrap = web_width });
 
                 self.white_box.data.color = style.background;
-                self.white_box.data.size.y = size.y;
+                self.white_box.data.size.h = size.h;
                 try SpriteBatch.global.draw(Sprite, &self.white_box, self.shader, .{ .x = bnds.x, .y = bnds.y + 6 + pos.y });
 
                 if (pos.y > 0 and pos.y - 20 < bnds.h) {
                     switch (style.ali) {
                         .left => {
                             try font.draw(.{
-                                .shader = font_shader,
                                 .text = aline,
                                 .pos = .{ .x = bnds.x + 6 + pos.x, .y = bnds.y + 6 + pos.y },
                                 .color = style.color,
@@ -895,10 +896,9 @@ pub const WebData = struct {
                             });
                         },
                         .center => {
-                            const x = (web_width - size.x) / 2;
+                            const x = (web_width - size.w) / 2;
 
                             try font.draw(.{
-                                .shader = font_shader,
                                 .text = aline,
                                 .pos = .{ .x = bnds.x + x, .y = bnds.y + 6 + pos.y },
                                 .color = style.color,
@@ -907,10 +907,9 @@ pub const WebData = struct {
                             });
                         },
                         .right => {
-                            const x = (web_width - size.x);
+                            const x = (web_width - size.w);
 
                             try font.draw(.{
-                                .shader = font_shader,
                                 .text = aline,
                                 .pos = .{ .x = bnds.x + x, .y = bnds.y + 6 + pos.y },
                                 .color = style.color,
@@ -921,7 +920,7 @@ pub const WebData = struct {
                     }
                 }
 
-                pos.y += size.y;
+                pos.y += size.h;
                 pos.x = 0;
             }
 
@@ -931,8 +930,7 @@ pub const WebData = struct {
             if (self.highlight_idx != 0 and self.links.items.len >= self.highlight_idx) {
                 const hlpos = self.links.items[self.highlight_idx - 1].pos;
 
-                self.highlight.data.size.x = hlpos.w;
-                self.highlight.data.size.y = hlpos.h;
+                self.highlight.data.size = hlpos.size();
 
                 self.highlight.data.color = .{ .r = 0, .g = 0, .b = 1, .a = 0.75 };
 
@@ -945,11 +943,11 @@ pub const WebData = struct {
 
         // draw menubar
         if (!self.hide_urlbar) {
-            self.menubar.data.size.x = bnds.w;
+            self.menubar.data.size.w = bnds.w;
             try SpriteBatch.global.draw(Sprite, &self.menubar, self.shader, .{ .x = bnds.x, .y = bnds.y });
 
-            self.text_box[0].data.size.x = bnds.w - 76;
-            self.text_box[1].data.size.x = bnds.w - 80;
+            self.text_box[0].data.size.w = bnds.w - 76;
+            self.text_box[1].data.size.w = bnds.w - 80;
             try SpriteBatch.global.draw(Sprite, &self.text_box[0], self.shader, .{ .x = bnds.x + 72, .y = bnds.y + 2 });
             try SpriteBatch.global.draw(Sprite, &self.text_box[1], self.shader, .{ .x = bnds.x + 74, .y = bnds.y + 4 });
 
@@ -959,7 +957,6 @@ pub const WebData = struct {
             const tmp = SpriteBatch.global.scissor;
             SpriteBatch.global.scissor = .{ .x = bnds.x + 34, .y = bnds.y + 4, .w = bnds.w - 8 - 32, .h = 28 };
             try font.draw(.{
-                .shader = font_shader,
                 .text = text,
                 .pos = .{ .x = bnds.x + 82, .y = bnds.y + 8 },
                 .wrap = bnds.w - 90,
@@ -1033,7 +1030,7 @@ pub const WebData = struct {
         self.scroll_top = true;
     }
 
-    pub fn click(self: *Self, _: Vec2, pos: Vec2, btn: i32, kind: events.input.ClickKind) !void {
+    pub fn click(self: *Self, _: Size, pos: Vec2, btn: i32, kind: events.input.ClickKind) !void {
         if (pos.y < 40) {
             if ((Rect{ .w = 38, .h = 40 }).contains(pos)) {
                 if (btn == 0 and kind == .single) {
@@ -1151,7 +1148,7 @@ pub const WebData = struct {
     }
 };
 
-pub fn renderFrame(path: []const u8, shader: *Shader, font_shader: *Shader, font: *Font) ![640 * 480]u32 {
+pub fn renderFrame(path: []const u8, shader: *Shader, font: *Font) ![640 * 480]u32 {
     var result: [640 * 480]u32 = undefined;
     // TODO: default image
     @memset(&result, 0xFF0000FF); // fill with white
@@ -1237,7 +1234,7 @@ pub fn renderFrame(path: []const u8, shader: *Shader, font_shader: *Shader, font
         var bounds: Rect = .{ .x = 0, .y = 0, .w = 640, .h = 480 };
         self.bnds = bounds;
 
-        self.draw(font_shader, &bounds, font, &props) catch |err| {
+        self.draw(&bounds, font, &props) catch |err| {
             log.err("Failed to render frame {s}", .{@errorName(err)});
             return result;
         };
@@ -1254,7 +1251,7 @@ pub fn renderFrame(path: []const u8, shader: *Shader, font_shader: *Shader, font
             log.err("Failed to blit frame {s}", .{@errorName(err)});
             return result;
         };
-        self.draw(font_shader, &bounds, font, &props) catch |err| {
+        self.draw(&bounds, font, &props) catch |err| {
             log.err("Failed to render frame {s}", .{@errorName(err)});
             return result;
         };
@@ -1282,7 +1279,7 @@ pub fn renderFrame(path: []const u8, shader: *Shader, font_shader: *Shader, font
     return result;
 }
 
-pub fn init(shader: *Shader) !Window.Data.WindowContents {
+pub fn init() !Window.Data.WindowContents {
     const self = try allocator.create(WebData);
 
     log.debug("Opening homepage {s}", .{config.SettingManager.instance.get("web_home") orelse "@sandeee.prestosilver.info:/index.edf"});
@@ -1290,40 +1287,40 @@ pub fn init(shader: *Shader) !Window.Data.WindowContents {
     self.* = .{
         .highlight = .atlas("ui", .{
             .source = .{ .x = 3.0 / 8.0, .y = 4.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .x = 2, .y = 28 },
+            .size = .{ .w = 2, .h = 28 },
         }),
         .menubar = .atlas("ui", .{
             .source = .{ .x = 4.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 4.0 / 8.0 },
-            .size = .{ .y = 40 },
+            .size = .{ .h = 40 },
         }),
         .white_box = .atlas("white", .{
             .source = .{ .x = 0.0, .y = 0.0, .w = 1.0, .h = 1.0 },
-            .size = .{ .x = 1, .y = 1 },
+            .size = .{ .w = 1, .h = 1 },
         }),
         .text_box = .{
             .atlas("ui", .{
                 .source = .{ .x = 2.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 2, .y = 32 },
+                .size = .{ .w = 2, .h = 32 },
             }),
             .atlas("ui", .{
                 .source = .{ .x = 3.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 2, .y = 28 },
+                .size = .{ .w = 2, .h = 28 },
             }),
         },
         .icons = .{
             .atlas("icons", .{
                 .source = .{ .x = 3.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 32, .y = 32 },
+                .size = .{ .w = 32, .h = 32 },
             }),
             .atlas("icons", .{
                 .source = .{ .x = 4.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 32, .y = 32 },
+                .size = .{ .w = 32, .h = 32 },
             }),
         },
         .path = Url.parse(config.SettingManager.instance.get("web_home") orelse "@sandeee.prestosilver.info:/index.edf") catch
             try Url.parse("@sandeee.prestosilver.info:/index.edf"),
         .conts_value = null,
-        .shader = shader,
+        .shader = ShaderManager.get("base").?,
         .links = .init(allocator),
         .hist = .init(allocator),
         .web_idx = web_idx,

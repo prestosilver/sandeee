@@ -34,14 +34,13 @@ const Vm = system.Vm;
 const Windowed = states.Windowed;
 
 pub var wintex: *Texture = undefined;
-pub var shader: *Shader = undefined;
 
 pub const new = struct {
     pub fn read(vm_instance: ?*Vm) files.FileError![]const u8 {
         var result: std.array_list.Managed(u8) = try .initCapacity(allocator, 1);
         defer result.deinit();
 
-        const window_data = try VmWindow.init(shader);
+        const window_data = try VmWindow.init();
         const window: Window = .atlas("win", .{
             .source = Rect{ .w = 1, .h = 1 },
             .contents = window_data,
@@ -106,7 +105,7 @@ pub const render = struct {
             return;
         }
 
-        if (TextureManager.instance.get(data[1..2]) == null) {
+        if (TextureManager.get(data[1..2]) == null) {
             log.warn("texture id {x} is missing", .{data[1..2]});
             return;
         }
@@ -202,8 +201,8 @@ pub const size = struct {
 
         if (vm_instance.?.misc_data.get("window")) |aid| {
             if (VmWindow.VMData.used_ids[aid[0]]) |self| {
-                const x = std.mem.asBytes(&@as(u16, @intFromFloat(self.size.x)));
-                const y = std.mem.asBytes(&@as(u16, @intFromFloat(self.size.y)));
+                const x = std.mem.asBytes(&@as(u16, @intFromFloat(self.size.w)));
+                const y = std.mem.asBytes(&@as(u16, @intFromFloat(self.size.h)));
                 @memcpy(result[0..2], x);
                 @memcpy(result[2..4], y);
 
@@ -219,7 +218,7 @@ pub const size = struct {
             if (VmWindow.VMData.used_ids[aid[0]]) |self| {
                 const x = @as(f32, @floatFromInt(@as(*const u16, @ptrCast(@alignCast(&data[0]))).*));
                 const y = @as(f32, @floatFromInt(@as(*const u16, @ptrCast(@alignCast(&data[2]))).*));
-                self.tags.size = .{ .x = x, .y = y };
+                self.tags.size = .{ .w = x, .h = y };
 
                 return;
             }

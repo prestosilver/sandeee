@@ -33,7 +33,7 @@ pub fn eln(shell: *Shell, params: *Shell.Params) !Shell.Result {
         const root = try shell.root.resolve();
         const file = try root.getFile(path);
         const data = try Eln.parse(file);
-        try data.run(shell, Shell.shader);
+        try data.run(shell);
         return .{};
     }
 

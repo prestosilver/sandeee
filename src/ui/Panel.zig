@@ -7,9 +7,9 @@ const ui = @import("../ui.zig");
 const Color = math.Color;
 const Rect = math.Rect;
 const Vec2 = math.Vec2;
+const Size = math.Size;
 
 const Element = ui.Element;
-const Size = ui.Element.Size;
 
 const log = util.log;
 
@@ -258,5 +258,36 @@ pub fn draw(element: *Element) void {
 
     if (self.border_width > 0) {
         context.drawRectangleOutline(content_rect.expand(self.border_width), self.border_width, context.theme.colors.raised_border);
+    }
+}
+
+pub fn drawDebug(element: *Element) void {
+    const self: *Panel = @fieldParentPtr("base", element);
+    const context = element.context;
+
+    const content_rect = element.contentRect();
+
+    if (content_rect.w <= 0 or content_rect.h <= 0) return;
+
+    const min = if (self.flags.direction == .row) content_rect.y else content_rect.x;
+    const line_size = if (self.flags.direction == .row) content_rect.h else content_rect.w;
+    const line_pos = switch (self.flags.content_align) {
+        .start => min,
+        .end => min + line_size,
+        .center => min + line_size * 0.5,
+        .stretch => min + line_size * 0.5,
+    };
+    const pos: Vec2 = if (self.flags.direction == .row) .{
+        .x = content_rect.x,
+        .y = line_pos,
+    } else .{
+        .x = line_pos,
+        .y = content_rect.y,
+    };
+
+    if (self.flags.direction == .row) {
+        context.drawHLine(pos, content_rect.w, .blue);
+    } else {
+        context.drawVLine(pos, content_rect.h, .blue);
     }
 }

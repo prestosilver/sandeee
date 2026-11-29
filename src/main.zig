@@ -33,6 +33,7 @@ const LogoutState = states.Logout;
 
 // utilities
 const TextureManager = util.TextureManager;
+const ShaderManager = util.ShaderManager;
 const SpriteBatch = util.SpriteBatch;
 const Texture = util.Texture;
 const Shader = util.Shader;
@@ -164,12 +165,6 @@ var current_state: system_events.State = .disks;
 var bios_font: Font = undefined;
 var main_font: Font = undefined;
 
-// shaders
-var font_shader: Shader = undefined;
-var crt_shader: Shader = undefined;
-var clear_shader: Shader = undefined;
-var shader: Shader = undefined;
-
 // the selected disk
 var disk: ?[]u8 = null;
 
@@ -232,7 +227,6 @@ pub fn blit() !void {
         });
         try bios_font.draw(.{
             .text = text,
-            .shader = &font_shader,
             .pos = .{},
             .color = .white,
         });
@@ -247,6 +241,8 @@ pub fn blit() !void {
     try SpriteBatch.global.render();
 
     if (crt_enable) {
+        const crt_shader = ShaderManager.get("crt").?;
+
         zgl.Framebuffer.bind(.invalid, .buffer);
         quad_vertex_array_id.bind(.array_buffer);
         rendered_texture.bind(.@"2d");
@@ -401,6 +397,8 @@ pub fn settingSet(event: system_events.EventSettingSet) !void {
             graphics.Context.makeCurrent();
             defer graphics.Context.makeNotCurrent();
 
+            const crt_shader = ShaderManager.get("crt").?;
+
             crt_shader.setInt("crt_enable", val);
             crt_shader.setInt("dither_enable", val);
 
@@ -473,7 +471,7 @@ pub fn displayResize(event: input_events.EventDisplayResize) !void {
     // clear the window
     rendered_texture.bind(.@"2d");
 
-    zgl.textureImage2D(.@"2d", 0, .rgb, @intFromFloat(graphics.Context.instance.size.x), @intFromFloat(graphics.Context.instance.size.y), .rgb, .unsigned_byte, null);
+    zgl.textureImage2D(.@"2d", 0, .rgb, @intFromFloat(graphics.Context.instance.size.w), @intFromFloat(graphics.Context.instance.size.h), .rgb, .unsigned_byte, null);
 
     // Poor filtering. Needed !
     rendered_texture.parameter(.mag_filter, .linear);
@@ -482,7 +480,7 @@ pub fn displayResize(event: input_events.EventDisplayResize) !void {
     rendered_texture.parameter(.wrap_t, .clamp_to_edge);
 
     depth_render_buffer.bind(.buffer);
-    depth_render_buffer.storage(.buffer, .depth_component, @intFromFloat(graphics.Context.instance.size.x), @intFromFloat(graphics.Context.instance.size.y));
+    depth_render_buffer.storage(.buffer, .depth_component, @intFromFloat(graphics.Context.instance.size.w), @intFromFloat(graphics.Context.instance.size.h));
 }
 
 pub const panic = std.debug.FullPanic(
@@ -714,14 +712,18 @@ pub fn runGame() !void {
     log.log.info("SandEEE " ++ strings.SANDEEE_VERSION_TEXT, .{});
 
     system.syscalls.main_font = &main_font;
-    system.Shell.font_shader = &font_shader;
-    system.Shell.shader = &shader;
 
     // init graphics
     var graphics_loader: Loader = try .init(loaders.Graphics{
         .fullscreen = fullscreen_mode != .disabled,
         .real_fullscreen = fullscreen_mode == .real,
-    }, null);
+    });
+
+    var texture_manager_loader: Loader = try .init(loaders.ResourceManager(Texture){});
+    try texture_manager_loader.require(&graphics_loader);
+
+    var shader_manager_loader: Loader = try .init(loaders.ResourceManager(Shader){});
+    try shader_manager_loader.require(&graphics_loader);
 
     // setup fonts deinit
     bios_font.setup = false;
@@ -730,76 +732,124 @@ pub fn runGame() !void {
     var blip_sound: audio.Sound = undefined;
     var select_sound: audio.Sound = undefined;
 
-    var audio_loader: Loader = try .init(loaders.Audio{}, null);
+    var audio_loader: Loader = try .init(loaders.Audio{});
     var blip_sound_loader: Loader = try .init(loaders.Sound{
         .data = .{ .mem = BLIP_SOUND_DATA },
         .output = &blip_sound,
-    }, null);
+    });
     try blip_sound_loader.require(&audio_loader);
 
     var select_sound_loader: Loader = try .init(loaders.Sound{
         .data = .{ .mem = SELECT_SOUND_DATA },
         .output = &select_sound,
-    }, null);
+    });
     try select_sound_loader.require(&audio_loader);
 
     var sound_loader: Loader = try .init(loaders.Group{
         .sleep = .fromMilliseconds(0),
-    }, null);
+        .name = "Sounds",
+    });
     try sound_loader.require(&blip_sound_loader);
     try sound_loader.require(&select_sound_loader);
 
     // create the loaders queue
     var base_shader_loader: Loader = try .init(loaders.Shader{
         .files = SHADER_FILES,
-        .out = &shader,
         .name = "base",
-    }, null);
-    try base_shader_loader.require(&graphics_loader);
+    });
+    try base_shader_loader.require(&shader_manager_loader);
 
     var font_shader_loader: Loader = try .init(loaders.Shader{
         .files = FONT_SHADER_FILES,
-        .out = &font_shader,
         .name = "font",
-    }, null);
-    try font_shader_loader.require(&graphics_loader);
+    });
+    try font_shader_loader.require(&shader_manager_loader);
 
     var crt_shader_loader: Loader = try .init(loaders.Shader{
         .files = CRT_SHADER_FILES,
-        .out = &crt_shader,
         .name = "crt",
-    }, null);
-    try crt_shader_loader.require(&graphics_loader);
+    });
+    try crt_shader_loader.require(&shader_manager_loader);
 
     var clear_shader_loader: Loader = try .init(loaders.Shader{
         .files = CLEAR_SHADER_FILES,
-        .out = &clear_shader,
         .name = "clear",
-    }, null);
-    try clear_shader_loader.require(&graphics_loader);
+    });
+    try clear_shader_loader.require(&shader_manager_loader);
 
     var shader_loader: Loader = try .init(loaders.Group{
         .sleep = .fromMilliseconds(0),
-    }, null);
+        .name = "Shaders",
+    });
     try shader_loader.require(&base_shader_loader);
     try shader_loader.require(&font_shader_loader);
     try shader_loader.require(&crt_shader_loader);
     try shader_loader.require(&clear_shader_loader);
+
+    // textures
+    var bios_image_loader: Loader = try .init(loaders.Texture{
+        .data = .{ .data = BIOS_IMAGE },
+        .name = "bios",
+    });
+    try bios_image_loader.require(&texture_manager_loader);
+
+    var logo_image_loader: Loader = try .init(loaders.Texture{
+        .data = .{ .data = LOGO_IMAGE },
+        .name = "logo",
+    });
+    try logo_image_loader.require(&texture_manager_loader);
+
+    var load_image_loader: Loader = try .init(loaders.Texture{
+        .data = .{ .data = LOAD_IMAGE },
+        .name = "load",
+    });
+    try load_image_loader.require(&texture_manager_loader);
+
+    var sad_image_loader: Loader = try .init(loaders.Texture{
+        .data = .{ .data = SAD_IMAGE },
+        .name = "sad",
+    });
+    try sad_image_loader.require(&texture_manager_loader);
+
+    var error_image_loader: Loader = try .init(loaders.Texture{
+        .data = .{ .data = ERROR_IMAGE },
+        .name = "error",
+    });
+    try error_image_loader.require(&texture_manager_loader);
+
+    var white_image_loader: Loader = try .init(loaders.Texture{
+        .data = .{ .data = &WHITE_IMAGE },
+        .name = "white",
+    });
+    try white_image_loader.require(&texture_manager_loader);
+
+    var texture_loader: Loader = try .init(loaders.Group{
+        .sleep = .fromMilliseconds(0),
+        .name = "Textures",
+    });
+    try texture_loader.require(&bios_image_loader);
+    try texture_loader.require(&logo_image_loader);
+    try texture_loader.require(&load_image_loader);
+    try texture_loader.require(&sad_image_loader);
+    try texture_loader.require(&error_image_loader);
+    try texture_loader.require(&white_image_loader);
 
     // fonts
     var font_loader: Loader = try .init(loaders.Font{
         .data = .{ .mem = BIOS_FONT_DATA },
         .output = &bios_font,
         .name = "bios",
-    }, null);
+    });
     try font_loader.require(&graphics_loader);
 
     var loader: Loader = try .init(loaders.Group{
         .sleep = .fromMilliseconds(0),
-    }, "Initialized");
+        .name = "Initialize",
+    });
     try loader.require(&sound_loader);
     try loader.require(&shader_loader);
     try loader.require(&font_loader);
+    try loader.require(&texture_loader);
 
     // load bios
     var prog: f32 = 0;
@@ -810,58 +860,56 @@ pub fn runGame() !void {
     graphics.Context.makeCurrent();
 
     // enable crt by default
-    crt_shader.setInt("crt_enable", if (is_crt) 1 else 0);
-    crt_shader.setInt("dither_enable", if (is_crt) 1 else 0);
+    {
+        const crt_shader = ShaderManager.get("crt").?;
+        crt_shader.setInt("crt_enable", if (is_crt) 1 else 0);
+        crt_shader.setInt("dither_enable", if (is_crt) 1 else 0);
+    }
 
-    // setup render texture for shaders
-    framebuffer_name = zgl.genFramebuffer();
-    framebuffer_name.bind(.buffer);
+    // create framebuffer
+    {
+        // setup render texture for shaders
+        framebuffer_name = zgl.genFramebuffer();
+        framebuffer_name.bind(.buffer);
 
-    quad_vertex_array_id = zgl.genBuffer();
-    quad_vertex_array_id.bind(.array_buffer);
-    quad_vertex_array_id.data(zgl.Float, &FULL_QUAD, .dynamic_draw);
+        quad_vertex_array_id = zgl.genBuffer();
+        quad_vertex_array_id.bind(.array_buffer);
+        quad_vertex_array_id.data(zgl.Float, &FULL_QUAD, .dynamic_draw);
 
-    // create color texture
-    rendered_texture = zgl.genTexture();
+        // create color texture
+        rendered_texture = zgl.genTexture();
 
-    // clear the windo
-    rendered_texture.bind(.@"2d");
+        // clear the windo
+        rendered_texture.bind(.@"2d");
 
-    // poor filtering needed
-    rendered_texture.parameter(.mag_filter, .linear);
-    rendered_texture.parameter(.min_filter, .linear);
-    rendered_texture.parameter(.wrap_s, .clamp_to_edge);
-    rendered_texture.parameter(.wrap_t, .clamp_to_edge);
+        // poor filtering needed
+        rendered_texture.parameter(.mag_filter, .linear);
+        rendered_texture.parameter(.min_filter, .linear);
+        rendered_texture.parameter(.wrap_s, .clamp_to_edge);
+        rendered_texture.parameter(.wrap_t, .clamp_to_edge);
 
-    zgl.textureImage2D(.@"2d", 0, .rgb, @intFromFloat(graphics.Context.instance.size.x), @intFromFloat(graphics.Context.instance.size.y), .rgb, .unsigned_byte, null);
+        zgl.textureImage2D(.@"2d", 0, .rgb, @intFromFloat(graphics.Context.instance.size.w), @intFromFloat(graphics.Context.instance.size.h), .rgb, .unsigned_byte, null);
 
-    // create depth texture
-    depth_render_buffer = zgl.genRenderbuffer();
-    depth_render_buffer.bind(.buffer);
+        // create depth texture
+        depth_render_buffer = zgl.genRenderbuffer();
+        depth_render_buffer.bind(.buffer);
 
-    depth_render_buffer.storage(.buffer, .depth_component, @intFromFloat(graphics.Context.instance.size.x), @intFromFloat(graphics.Context.instance.size.y));
+        depth_render_buffer.storage(.buffer, .depth_component, @intFromFloat(graphics.Context.instance.size.w), @intFromFloat(graphics.Context.instance.size.h));
 
-    framebuffer_name.renderbuffer(.buffer, .depth, .buffer, depth_render_buffer);
-    framebuffer_name.texture(.buffer, .color0, rendered_texture, 0);
+        framebuffer_name.renderbuffer(.buffer, .depth, .buffer, depth_render_buffer);
+        framebuffer_name.texture(.buffer, .color0, rendered_texture, 0);
 
-    zgl.drawBuffers(&.{.color0});
+        zgl.drawBuffers(&.{.color0});
 
-    if (zgl.checkFramebufferStatus(.buffer) != .complete)
-        return error.FramebufferSetupFail;
+        if (zgl.checkFramebufferStatus(.buffer) != .complete)
+            return error.FramebufferSetupFail;
+    }
 
     // give spritebatch size
     SpriteBatch.global.size = &graphics.Context.instance.size;
 
     // done states setup
     graphics.Context.makeNotCurrent();
-
-    // load some textures
-    try TextureManager.instance.putMem("bios", BIOS_IMAGE);
-    try TextureManager.instance.putMem("logo", LOGO_IMAGE);
-    try TextureManager.instance.putMem("load", LOAD_IMAGE);
-    try TextureManager.instance.putMem("sad", SAD_IMAGE);
-    try TextureManager.instance.putMem("error", ERROR_IMAGE);
-    try TextureManager.instance.putMem("white", &WHITE_IMAGE);
 
     wallpaper = .atlas("wall", .{
         .dims = &graphics.Context.instance.size,
@@ -870,15 +918,13 @@ pub fn runGame() !void {
 
     // disks state
     var gs_disks = DiskState{
-        .shader = &shader,
-        .font_shader = &font_shader,
         .face = &bios_font,
         .disk = &disk,
         .blip_sound = &blip_sound,
         .select_sound = &select_sound,
         .logo_sprite = .atlas("bios", .{
             .source = .{ .w = 1, .h = 1 },
-            .size = .{ .x = 168, .y = 84 },
+            .size = .{ .w = 168, .h = 84 },
         }),
     };
 
@@ -889,28 +935,24 @@ pub fn runGame() !void {
         .message_sound = &message_sound,
         .logo_sprite = .atlas("logo", .{
             .source = .{ .w = 1, .h = 1 },
-            .size = .{ .x = 320, .y = 64 },
+            .size = .{ .w = 320, .h = 64 },
         }),
         .load_sprite = .atlas("load", .{
             .source = .{ .w = 1, .h = 1 },
-            .size = .{ .x = 0, .y = 16 },
+            .size = .{ .w = 0, .h = 16 },
         }),
-        .shader = &shader,
         .disk = &disk,
     };
 
     // windowed state
     var gs_windowed = WindowedState{
-        .shader = &shader,
-        .font_shader = &font_shader,
-        .clear_shader = &clear_shader,
         .face = &main_font,
         .shell = .{
             .root = .root,
         },
         .bar_logo_sprite = .atlas("barlogo", .{
             .source = .{ .w = 1, .h = 1 },
-            .size = .{ .x = 36, .y = 464 },
+            .size = .{ .w = 36, .h = 464 },
         }),
         .desk = .atlas("big_icons", .{
             .shell = .{
@@ -928,50 +970,40 @@ pub fn runGame() !void {
             .shell = .{
                 .root = .home,
             },
-            .shader = &shader,
         }),
     };
 
     // crashed state
     const gs_crash = try allocator.create(CrashState);
     gs_crash.* = .{
-        .shader = &shader,
-        .font_shader = &font_shader,
         .face = &bios_font,
         .message = &error_message,
         .prev_state = &error_state,
         .sad_sprite = .atlas("sad", .{
             .source = .{ .w = 1, .h = 1 },
-            .size = .{ .x = 150, .y = 150 },
+            .size = .{ .w = 150, .h = 150 },
         }),
     };
 
     // install state
     var gs_install = InstallState{
-        .shader = &shader,
-        .font_shader = &font_shader,
         .face = &bios_font,
         .select_sound = &select_sound,
         .load_sprite = .atlas("white", .{
             .source = .{ .w = 1, .h = 1 },
-            .size = .{ .x = 20, .y = 32 },
+            .size = .{ .w = 20, .h = 32 },
         }),
     };
 
     // logout state
     var gs_logout = LogoutState{
-        .shader = &shader,
-        .font_shader = &font_shader,
         .face = &bios_font,
         .logout_sound = &logout_sound,
         .wallpaper = &wallpaper,
-        .clear_shader = &clear_shader,
     };
 
     // recovery state
     var gsRecovery = RecoveryState{
-        .shader = &shader,
-        .font_shader = &font_shader,
         .face = &bios_font,
         .blip_sound = &blip_sound,
         .select_sound = &select_sound,
@@ -1125,11 +1157,6 @@ pub fn runGame() !void {
     SpriteBatch.global.deinit();
 
     log.log.debug("global SpriteBatch deinit", .{});
-
-    // deinit textures
-    TextureManager.instance.deinit();
-
-    log.log.debug("TextureManager deinit", .{});
 }
 
 test {

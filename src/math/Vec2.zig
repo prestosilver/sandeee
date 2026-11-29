@@ -93,3 +93,7 @@ pub fn fromCfg(value: anytype) Vec2 {
             0.0,
     };
 }
+
+pub fn format(self: Vec2, writer: anytype) !void {
+    try writer.print("({},{})", .{ self.x, self.y });
+}

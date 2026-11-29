@@ -5,6 +5,7 @@ const math = @import("../math.zig");
 
 const Color = math.Color;
 const Vec2 = math.Vec2;
+const Size = math.Size;
 const Vec3 = math.Vec3;
 const Rect = math.Rect;
 
@@ -13,7 +14,7 @@ const VertArray = util.VertArray;
 
 pub const SpriteData = struct {
     source: Rect,
-    size: Vec2,
+    size: Size,
     color: Color = .white,
 
     pub fn getVerts(self: *const SpriteData, pos: Vec3) !VertArray {
@@ -22,8 +23,8 @@ pub const SpriteData = struct {
         try result.appendQuad(.{
             .x = pos.x,
             .y = pos.y,
-            .w = self.size.x,
-            .h = self.size.y,
+            .w = self.size.w,
+            .h = self.size.h,
         }, self.source, .{ .color = self.color });
 
         return result;

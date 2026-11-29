@@ -12,12 +12,12 @@ const Self = @This();
 
 pub fn load(_: *const Self) !void {
     try audio.Context.init();
-
-    log.debug("Init audio context", .{});
 }
 
 pub fn unload(_: *const Self) void {
     audio.Context.deinit();
+}
 
-    log.debug("Deinit audio context", .{});
+pub fn format(_: Self, writer: anytype) !void {
+    try writer.writeAll("audio context");
 }

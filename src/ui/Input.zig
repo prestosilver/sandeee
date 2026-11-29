@@ -8,6 +8,7 @@ const ui = @import("../ui.zig");
 const Color = math.Color;
 const Rect = math.Rect;
 const Vec2 = math.Vec2;
+const Size = math.Size;
 
 const SpriteBatch = util.SpriteBatch;
 const Shader = util.Shader;
@@ -17,7 +18,6 @@ const log = util.log;
 const Context = ui.Context;
 const Element = ui.Element;
 const Event = ui.Context.Event;
-const Size = ui.Element.Size;
 
 const Input = @This();
 
@@ -93,7 +93,7 @@ pub fn draw(element: *Element) void {
             .text = self.placeholder,
             .pos = .add(context.offset, .{
                 .x = content_rect.x + self.scroll_x,
-                .y = content_rect.y + (content_rect.h - text_size.y) / 2.0,
+                .y = content_rect.y + (content_rect.h - text_size.h) / 2.0,
             }),
             .color = context.theme.colors.placeholder_text,
         }) catch unreachable;
@@ -103,7 +103,7 @@ pub fn draw(element: *Element) void {
     const before_cursor = self.input.items[0..self.cursor];
     const cursor_px = context.font.sizeText(.{
         .text = before_cursor,
-    }).x;
+    }).w;
     if (cursor_px - self.scroll_x > content_rect.w - 4)
         self.scroll_x = cursor_px - content_rect.w + 4;
     if (cursor_px - self.scroll_x < 0)
@@ -116,10 +116,10 @@ pub fn draw(element: *Element) void {
 
             const min_px = context.font.sizeText(.{
                 .text = self.input.items[0..sel_min],
-            }).x;
+            }).w;
             const max_px = context.font.sizeText(.{
                 .text = self.input.items[0..sel_max],
-            }).x;
+            }).w;
 
             context.drawRectangle(.{
                 .x = content_rect.x + min_px - self.scroll_x,
@@ -132,7 +132,7 @@ pub fn draw(element: *Element) void {
 
     const chars: [INPUT_BUF_CAP]u8 = @splat('*');
 
-    const render_text = if (self.password and self.password_show)
+    const render_text = if (self.password and !self.password_show)
         chars[0..self.input.items.len]
     else
         self.input.items;
@@ -147,7 +147,7 @@ pub fn draw(element: *Element) void {
         .color = context.theme.colors.surface_text,
         .pos = .add(.{
             .x = content_rect.x - self.scroll_x,
-            .y = content_rect.y + (content_rect.h - text_size.y) / 2.0,
+            .y = content_rect.y + (content_rect.h - text_size.h) / 2.0,
         }, context.offset),
     }) catch unreachable;
 
@@ -155,8 +155,8 @@ pub fn draw(element: *Element) void {
         if (self.caret_visible) {
             context.drawVLine(.{
                 .x = content_rect.x + cursor_px - self.scroll_x,
-                .y = content_rect.y + (content_rect.h - text_size.y) / 2,
-            }, text_size.y, accent_color);
+                .y = content_rect.y + (content_rect.h - text_size.h) / 2,
+            }, text_size.h, accent_color);
         }
     }
 }
@@ -168,7 +168,7 @@ fn pixelToCursor(self: *Input, pixel: f32) usize {
         const text = self.input.items[0..len];
         const width = context.font.sizeText(.{
             .text = text,
-        }).x;
+        }).w;
 
         if (width > pixel)
             return @max(len, 1) - 1;

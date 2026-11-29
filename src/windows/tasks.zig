@@ -16,9 +16,11 @@ const Popup = drawers.Popup;
 
 const Rect = math.Rect;
 const Vec2 = math.Vec2;
+const Size = math.Size;
 const Color = math.Color;
 
 const TextureManager = util.TextureManager;
+const ShaderManager = util.ShaderManager;
 const SpriteBatch = util.SpriteBatch;
 const HttpClient = util.HttpClient;
 const Texture = util.Texture;
@@ -58,7 +60,7 @@ pub const TasksData = struct {
 
         const scroll_pc = self.scroll_value / self.scroll_maxy;
 
-        self.scroll_sprites[1].data.size.y = bnds.h - (20 * 2 - 2) + 2;
+        self.scroll_sprites[1].data.size.h = bnds.h - (20 * 2 - 2) + 2;
 
         try SpriteBatch.global.draw(Sprite, &self.scroll_sprites[0], self.shader, .{ .x = bnds.x + bnds.w - 18, .y = bnds.y });
         try SpriteBatch.global.draw(Sprite, &self.scroll_sprites[1], self.shader, .{ .x = bnds.x + bnds.w - 18, .y = bnds.y + 20 });
@@ -66,11 +68,11 @@ pub const TasksData = struct {
         try SpriteBatch.global.draw(Sprite, &self.scroll_sprites[3], self.shader, .{ .x = bnds.x + bnds.w - 18, .y = (bnds.h - (20 * 2) - 30 + 4) * scroll_pc + bnds.y + 20 - 2 });
     }
 
-    pub fn draw(self: *Self, font_shader: *Shader, bnds: *Rect, font: *Font, _: *Window.Data.WindowContents.WindowProps) !void {
-        self.panel[0].data.size.x = 350;
-        self.panel[0].data.size.y = 282;
-        self.panel[1].data.size.x = 346;
-        self.panel[1].data.size.y = 278;
+    pub fn draw(self: *Self, bnds: *Rect, font: *Font, _: *Window.Data.WindowContents.WindowProps) !void {
+        self.panel[0].data.size.w = 350;
+        self.panel[0].data.size.h = 282;
+        self.panel[1].data.size.w = 346;
+        self.panel[1].data.size.h = 278;
 
         try SpriteBatch.global.draw(Sprite, &self.panel[0], self.shader, .{ .x = bnds.x + 21, .y = bnds.y + bnds.h - 282 - 25 });
         try SpriteBatch.global.draw(Sprite, &self.panel[1], self.shader, .{ .x = bnds.x + 23, .y = bnds.y + bnds.h - 278 - 27 });
@@ -92,7 +94,6 @@ pub const TasksData = struct {
             defer allocator.free(text);
 
             try font.draw(.{
-                .shader = font_shader,
                 .text = text,
                 .wrap = 346,
                 .maxlines = 1,
@@ -115,25 +116,24 @@ pub const TasksData = struct {
         });
 
         // draw graph
-        self.panel[0].data.size.y = 87;
-        self.panel[1].data.size.y = 83;
+        self.panel[0].data.size.h = 87;
+        self.panel[1].data.size.h = 83;
 
         try SpriteBatch.global.draw(Sprite, &self.panel[0], self.shader, .{ .x = bnds.x + 21, .y = bnds.y + 25 });
         try SpriteBatch.global.draw(Sprite, &self.panel[1], self.shader, .{ .x = bnds.x + 23, .y = bnds.y + 27 });
 
-        self.render_graph.data.size.x = 346;
-        self.render_graph.data.size.y = 83;
+        self.render_graph.data.size.w = 346;
+        self.render_graph.data.size.h = 83;
 
         try SpriteBatch.global.draw(Graph, &self.render_graph, self.shader, .{ .x = bnds.x + 23, .y = bnds.y + 27 });
 
-        self.vm_graph.data.size.x = 346;
-        self.vm_graph.data.size.y = 83;
+        self.vm_graph.data.size.w = 346;
+        self.vm_graph.data.size.h = 83;
 
         try SpriteBatch.global.draw(Graph, &self.vm_graph, self.shader, .{ .x = bnds.x + 23, .y = bnds.y + 27 });
 
         // draw labels
         try font.draw(.{
-            .shader = font_shader,
             .text = "VM Processes",
             .wrap = 346,
             .maxlines = 1,
@@ -144,7 +144,6 @@ pub const TasksData = struct {
         });
 
         try font.draw(.{
-            .shader = font_shader,
             .text = "VM Speed",
             .wrap = 346,
             .maxlines = 1,
@@ -196,46 +195,46 @@ pub const TasksData = struct {
     }
 };
 
-pub fn init(shader: *Shader) !Window.Data.WindowContents {
+pub fn init() !Window.Data.WindowContents {
     const self = try allocator.create(TasksData);
     self.* = .{
         .panel = .{
             .atlas("ui", .{
                 .source = .{ .x = 2.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 2.0, .y = 32.0 },
+                .size = .{ .w = 2.0, .h = 32.0 },
             }),
             .atlas("ui", .{
                 .source = .{ .x = 3.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 2.0, .y = 28.0 },
+                .size = .{ .w = 2.0, .h = 28.0 },
             }),
         },
         .scroll_sprites = .{
             .atlas("ui", .{
                 .source = .{ .w = 2.0 / 8.0, .h = 2.0 / 8.0 },
-                .size = .{ .x = 20, .y = 20 },
+                .size = .{ .w = 20, .h = 20 },
             }),
             .atlas("ui", .{
                 .source = .{ .y = 2.0 / 8.0, .w = 2.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 20, .y = 64 },
+                .size = .{ .w = 20, .h = 64 },
             }),
             .atlas("ui", .{
                 .source = .{ .y = 6.0 / 8.0, .w = 2.0 / 8.0, .h = 2.0 / 8.0 },
-                .size = .{ .x = 20, .y = 20 },
+                .size = .{ .w = 20, .h = 20 },
             }),
             .atlas("ui", .{
                 .source = .{ .y = 3.0 / 8.0, .w = 2.0 / 8.0, .h = 3.0 / 8.0 },
-                .size = .{ .x = 20, .y = 30 },
+                .size = .{ .w = 20, .h = 30 },
             }),
         },
-        .shader = shader,
+        .shader = ShaderManager.get("base").?,
         .stats = try Vm.Manager.instance.getStats(),
         .render_graph = .atlas("white", .{
-            .size = .{ .x = 100, .y = 100 },
+            .size = .{ .w = 100, .h = 100 },
             .data = try allocator.dupe(f32, &@as([20]f32, @splat(0.0))),
             .color = .mix(.black, .red, 0.5),
         }),
         .vm_graph = .atlas("white", .{
-            .size = .{ .x = 100, .y = 100 },
+            .size = .{ .w = 100, .h = 100 },
             .data = try allocator.dupe(f32, &@as([20]f32, @splat(0.0))),
             .color = .mix(.white, .red, 0.5),
         }),

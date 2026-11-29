@@ -17,10 +17,12 @@ const Popup = drawers.Popup;
 
 const Rect = math.Rect;
 const Vec2 = math.Vec2;
+const Size = math.Size;
 const Color = math.Color;
 
 const popups = windows.popups;
 
+const ShaderManager = util.ShaderManager;
 const SpriteBatch = util.SpriteBatch;
 const Texture = util.Texture;
 const Shader = util.Shader;
@@ -69,10 +71,9 @@ const EmailData = struct {
 
     login: ?[]const u8 = null,
 
-    pub fn draw(self: *Self, font_shader: *Shader, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
+    pub fn draw(self: *Self, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
         self.bnds = bnds.*;
 
-        self.ui_data.context.font_shader = font_shader;
         self.ui_data.context.font = font;
 
         props.clear_color = .gray(0.75);
@@ -130,7 +131,6 @@ const EmailData = struct {
 
         //         if (email.is_complete or inbox) {
         //             try font.draw(.{
-        //                 .shader = font_shader,
         //                 .text = strings.CHECK,
         //                 .pos = .{ .x = bnds.x + 108, .y = y - 2 },
         //                 .color = .green,
@@ -138,7 +138,6 @@ const EmailData = struct {
         //         }
 
         //         try font.draw(.{
-        //             .shader = font_shader,
         //             .text = text,
         //             .pos = .{ .x = bnds.x + 108 + 20, .y = y - 2 },
         //             .color = color,
@@ -173,7 +172,6 @@ const EmailData = struct {
         //     const from = try allocator.print("from: {s}", .{email.from});
         //     defer allocator.free(from);
         //     try font.draw(.{
-        //         .shader = font_shader,
         //         .text = from,
         //         .pos = .{ .x = bnds.x + 108, .y = bnds.y + 44 },
         //     });
@@ -181,7 +179,6 @@ const EmailData = struct {
         //     const subject = try allocator.print("subject: {s}", .{email.subject});
         //     defer allocator.free(subject);
         //     try font.draw(.{
-        //         .shader = font_shader,
         //         .text = subject,
         //         .pos = .{ .x = bnds.x + 108, .y = bnds.y + 44 + font.size },
         //     });
@@ -198,7 +195,6 @@ const EmailData = struct {
         //         SpriteBatch.global.scissor.?.h = bnds.h - 48 - font.size * 2;
 
         //         try font.draw(.{
-        //             .shader = font_shader,
         //             .text = email.contents,
         //             .pos = .{ .x = bnds.x + 108, .y = y + 2 },
         //             .wrap = bnds.w - 116.0 - 20,
@@ -217,7 +213,6 @@ const EmailData = struct {
         //         defer allocator.free(text);
 
         //         try font.draw(.{
-        //             .shader = font_shader,
         //             .text = text,
         //             .pos = .{
         //                 .x = bnds.x + 2,
@@ -226,7 +221,6 @@ const EmailData = struct {
         //         });
         //     } else {
         //         try font.draw(.{
-        //             .shader = font_shader,
         //             .text = box,
         //             .pos = .{
         //                 .x = bnds.x + 2,
@@ -499,7 +493,7 @@ const EmailData = struct {
         }
     }
 
-    pub fn click(self: *Self, _: Vec2, _: Vec2, btn: i32, kind: ClickKind) !void {
+    pub fn click(self: *Self, _: Size, _: Vec2, btn: i32, kind: ClickKind) !void {
         self.ui_data.context.mouseClick(kind, btn);
     }
 
@@ -535,7 +529,7 @@ fn clickLogin(_: *ui.Element, _: *ui.Context.Event, userdata: *anyopaque) bool {
     return true;
 }
 
-pub fn init(shader: *Shader) !Window.Data.WindowContents {
+pub fn init() !Window.Data.WindowContents {
     const self = try allocator.create(EmailData);
 
     self.* = .{
@@ -563,64 +557,63 @@ pub fn init(shader: *Shader) !Window.Data.WindowContents {
         //     .sprite_batch = &SpriteBatch.global,
         //     .shader = shader,
         //     .font = undefined,
-        //     .font_shader = undefined,
         //     .window_size = .{ .x = 640, .y = 480 },
         //     .clip_stack = .initBuffer(&self.ui_context.clip_stack_buf),
         //     .root = &self.ui_root.base,
         // },
         .divx = .atlas("ui", .{
             .source = .{ .x = 2.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .x = 2 },
+            .size = .{ .w = 2 },
         }),
         .dive = .atlas("ui", .{
             .source = .{ .x = 2.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .y = 2 },
+            .size = .{ .h = 2 },
         }),
         .sel = .atlas("ui", .{
             .source = .{ .x = 3.0 / 8.0, .y = 4.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .y = 6 },
+            .size = .{ .h = 6 },
             .color = .red,
         }),
         .reply = .atlas("icons", .{
             .source = .{ .x = 1.0 / 8.0, .y = 1.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .x = 32, .y = 32 },
+            .size = .{ .w = 32, .h = 32 },
         }),
         .back = .atlas("icons", .{
             .source = .{ .x = 3.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .x = 32, .y = 32 },
+            .size = .{ .w = 32, .h = 32 },
         }),
         .backbg = .atlas("ui", .{
             .source = .{ .x = 4.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 4.0 / 8.0 },
-            .size = .{ .x = 28, .y = 40 },
+            .size = .{ .w = 28, .h = 40 },
         }),
         .text_box = .{
             .atlas("ui", .{
                 .source = .{ .x = 2.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 2, .y = 32 },
+                .size = .{ .w = 2, .h = 32 },
             }),
             .atlas("ui", .{
                 .source = .{ .x = 3.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 2, .y = 28 },
+                .size = .{ .w = 2, .h = 28 },
             }),
         },
         .button = .{
             .atlas("ui", .{
                 .source = .{ .x = 2.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 2, .y = 32 },
+                .size = .{ .w = 2, .h = 32 },
             }),
             .atlas("ui", .{
                 .source = .{ .x = 3.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 2, .y = 28 },
+                .size = .{ .w = 2, .h = 28 },
                 .color = .gray(0.75),
             }),
         },
-        .shader = shader,
+        .shader = ShaderManager.get("base").?,
     };
     self.ui_data.init(
         &SpriteBatch.global,
-        shader,
+        ShaderManager.get("base").?,
         undefined,
-        undefined,
+        ShaderManager.get("font").?,
         .{ .x = 600, .y = 350 },
     );
 

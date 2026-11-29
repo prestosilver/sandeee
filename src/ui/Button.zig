@@ -11,6 +11,7 @@ const Sprite = drawers.Sprite;
 const Color = math.Color;
 const Rect = math.Rect;
 const Vec2 = math.Vec2;
+const Size = math.Size;
 
 const SpriteBatch = util.SpriteBatch;
 const Shader = util.Shader;
@@ -20,7 +21,6 @@ const log = util.log;
 const Context = ui.Context;
 const Element = ui.Element;
 const Event = ui.Context.Event;
-const Size = ui.Element.Size;
 
 const Button = @This();
 
@@ -47,17 +47,17 @@ pub fn init(self: *Button, context: *ui.Context, name: []const u8) void {
 pub fn measure(element: *const Element, _: Size) Size {
     const self: *const Button = @fieldParentPtr("base", element);
 
-    const text_size: Vec2 = element.context.font.sizeText(.{
+    const text_size = element.context.font.sizeText(.{
         .text = self.label,
     });
-    const icon_size: Vec2 = if (self.icon) |icon| icon.data.size else .{};
+    const icon_size = if (self.icon) |icon| icon.data.size else Size{};
 
-    var total_size: Size = if (text_size.x > 0 and icon_size.x > 0) .{
-        .w = text_size.x + self.gap + icon_size.x,
-        .h = @max(text_size.y, icon_size.y),
+    var total_size: Size = if (text_size.w > 0 and icon_size.w > 0) .{
+        .w = text_size.w + self.gap + icon_size.w,
+        .h = @max(text_size.h, icon_size.h),
     } else .{
-        .w = text_size.x + icon_size.x,
-        .h = @max(text_size.y, icon_size.y),
+        .w = text_size.w + icon_size.w,
+        .h = @max(text_size.h, icon_size.h),
     };
 
     total_size.w = @max(total_size.w, 32);
@@ -122,7 +122,7 @@ pub fn draw(element: *Element) void {
     const content_rect = element.contentRect();
 
     if (self.icon) |icon| {
-        const icon_y = content_rect.y + (content_rect.h - icon.data.size.y) / 2.0;
+        const icon_y = content_rect.y + (content_rect.h - icon.data.size.h) / 2.0;
         context.drawSprite(&icon, .{
             .x = content_rect.x,
             .y = icon_y,
@@ -130,12 +130,12 @@ pub fn draw(element: *Element) void {
     }
 
     if (self.label.len > 0) {
-        const text_size: Vec2 = context.font.sizeText(.{
+        const text_size = context.font.sizeText(.{
             .text = self.label,
         });
         const pos: Vec2 = .{
-            .y = content_rect.y + (content_rect.h - text_size.y) / 2.0,
-            .x = content_rect.x + if (self.icon) |icon| icon.data.size.x + self.gap else 0,
+            .y = content_rect.y + (content_rect.h - text_size.h) / 2.0,
+            .x = content_rect.x + if (self.icon) |icon| icon.data.size.w + self.gap else 0,
         };
         context.font.draw(.{
             .shader = context.font_shader,

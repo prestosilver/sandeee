@@ -13,6 +13,7 @@ const math = @import("../math.zig");
 const Sprite = drawers.Sprite;
 const Wall = drawers.Wall;
 
+const ShaderManager = util.ShaderManager;
 const SpriteBatch = util.SpriteBatch;
 const Shader = util.Shader;
 const Font = util.Font;
@@ -21,6 +22,7 @@ const graphics = util.graphics;
 const audio = util.audio;
 
 const Color = math.Color;
+const Size = math.Size;
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
 
@@ -37,10 +39,7 @@ pub var target_file: []const u8 = "";
 
 const GSLogout = @This();
 
-shader: *Shader,
-clear_shader: *Shader,
 face: *Font,
-font_shader: *Shader,
 wallpaper: *Wall,
 logout_sound: *audio.Sound,
 
@@ -61,20 +60,23 @@ pub fn setup(self: *GSLogout) !void {
 
 pub fn deinit(_: *GSLogout) void {}
 
-pub fn draw(self: *GSLogout, size: Vec2) !void {
+pub fn draw(self: *GSLogout, size: Size) !void {
     const old_scissor = SpriteBatch.global.scissor;
     defer SpriteBatch.global.scissor = old_scissor;
 
+    const shader = ShaderManager.get("base").?;
+    const clear_shader = ShaderManager.get("base").?;
+
     SpriteBatch.global.scissor = null;
 
-    try SpriteBatch.global.draw(Wall, self.wallpaper, self.shader, .{});
+    try SpriteBatch.global.draw(Wall, self.wallpaper, shader, .{});
 
     const clear_sprite: Sprite = .atlas("none", .{
         .size = size,
-        .source = .{ .w = size.x, .h = size.y },
+        .source = .{ .w = size.w, .h = size.h },
     });
 
-    try SpriteBatch.global.draw(Sprite, &clear_sprite, self.clear_shader, .{});
+    try SpriteBatch.global.draw(Sprite, &clear_sprite, clear_shader, .{});
 
     const text = if (target == .update) "Updating" else "Logging Out";
 
@@ -82,10 +84,9 @@ pub fn draw(self: *GSLogout, size: Vec2) !void {
         .text = text,
     });
 
-    const logout_pos = size.sub(logout_size).div(2);
+    const logout_pos = size.toVec2().sub(logout_size.toVec2()).div(2);
 
     try self.face.draw(.{
-        .shader = self.font_shader,
         .text = text,
         .pos = logout_pos,
         .color = .{ .r = 1, .g = 1, .b = 1 },

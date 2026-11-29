@@ -10,6 +10,7 @@ const Sprite = drawers.Sprite;
 const Color = math.Color;
 const Rect = math.Rect;
 const Vec2 = math.Vec2;
+const Size = math.Size;
 
 const SpriteBatch = util.SpriteBatch;
 const Shader = util.Shader;
@@ -19,7 +20,6 @@ const log = util.log;
 const Context = ui.Context;
 const Element = ui.Element;
 const Event = ui.Context.Event;
-const Size = ui.Element.Size;
 
 const CheckBox = @This();
 
@@ -42,14 +42,14 @@ pub fn measure(element: *Element, _: Size) Size {
     const self: *CheckBox = @fieldParentPtr("base", element);
     const context = element.context;
 
-    const text_size: Vec2 = context.font.sizeText(.{
+    const text_size = context.font.sizeText(.{
         .text = self.label,
     });
 
-    const box_size = text_size.y;
+    const box_size = text_size.h;
 
     return .{
-        .w = text_size.x + self.gap + box_size,
+        .w = text_size.w + self.gap + box_size,
         .h = box_size,
     };
 }
@@ -97,11 +97,11 @@ pub fn draw(element: *Element) void {
     }
 
     if (self.label.len > 0) {
-        const text_size: Vec2 = context.font.sizeText(.{
+        const text_size = context.font.sizeText(.{
             .text = self.label,
         });
         const pos: Vec2 = .{
-            .y = element.bounds_abs.y + (element.bounds_abs.h - text_size.y) / 2.0,
+            .y = element.bounds_abs.y + (element.bounds_abs.h - text_size.h) / 2.0,
             .x = element.bounds_abs.x + box_size + self.gap,
         };
 

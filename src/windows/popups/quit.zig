@@ -14,6 +14,7 @@ const Rect = math.Rect;
 const Vec2 = math.Vec2;
 const Color = math.Color;
 
+const ShaderManager = util.ShaderManager;
 const SpriteBatch = util.SpriteBatch;
 const Shader = util.Shader;
 const Font = util.Font;
@@ -32,31 +33,30 @@ pub const PopupQuit = struct {
 
     done: ?u32 = null,
     icons: [2]Sprite,
-    shader: *Shader,
 
-    pub fn draw(self: *Self, shader: *Shader, bnds: Rect, font: *Font) !void {
-        try SpriteBatch.global.draw(Sprite, &self.icons[0], self.shader, .{ .x = bnds.x + 55, .y = bnds.y });
-        try SpriteBatch.global.draw(Sprite, &self.icons[1], self.shader, .{ .x = bnds.x + 231, .y = bnds.y });
+    pub fn draw(self: *Self, bnds: Rect, font: *Font) !void {
+        const shader = ShaderManager.get("base").?;
+
+        try SpriteBatch.global.draw(Sprite, &self.icons[0], shader, .{ .x = bnds.x + 55, .y = bnds.y });
+        try SpriteBatch.global.draw(Sprite, &self.icons[1], shader, .{ .x = bnds.x + 231, .y = bnds.y });
 
         const single_width = bnds.w / 2;
         const sd_width = font.sizeText(.{
             .text = "Shutdown",
-        }).x;
+        }).w;
         const sd_x = (single_width - sd_width) / 2;
 
         const rs_width = font.sizeText(.{
             .text = "Restart",
-        }).x;
+        }).w;
         const rs_x = single_width + (single_width - rs_width) / 2;
 
         try font.draw(.{
-            .shader = shader,
             .pos = bnds.location().add(Vec2{ .x = sd_x, .y = 64 }),
             .text = "Shutdown",
         });
 
         try font.draw(.{
-            .shader = shader,
             .pos = bnds.location().add(Vec2{ .x = rs_x, .y = 64 }),
             .text = "Restart",
         });

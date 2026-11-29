@@ -6,6 +6,7 @@ const math = @import("../math.zig");
 const util = @import("../util.zig");
 
 const Rect = math.Rect;
+const Size = math.Size;
 const Vec2 = math.Vec2;
 const Mat4 = math.Mat4;
 const Color = math.Color;
@@ -24,7 +25,7 @@ pub const Context = struct {
     color: Color,
     shaders: std.array_list.Managed(Shader),
     lock: std.Io.Mutex = .init,
-    size: Vec2,
+    size: Size,
     refresh_rate: f32,
 
     pub fn makeCurrent() void {
@@ -117,7 +118,7 @@ pub const Context = struct {
             .window = win,
             .color = .black,
             .shaders = .init(allocator),
-            .size = .{ .x = @floatFromInt(w), .y = @floatFromInt(h) },
+            .size = .{ .w = @floatFromInt(w), .h = @floatFromInt(h) },
             .refresh_rate = @floatFromInt(mode.refreshRate),
         };
     }
@@ -141,15 +142,15 @@ pub const Context = struct {
     pub fn regShader(s: Shader) !void {
         try instance.shaders.append(s);
 
-        const proj: Mat4 = .ortho(0, instance.size.x, instance.size.y, 0, 100, -1);
+        const proj: Mat4 = .ortho(0, instance.size.w, instance.size.h, 0, 100, -1);
 
         s.setMat4("projection", proj);
-        s.setFloat("screen_width", instance.size.x);
-        s.setFloat("screen_height", instance.size.y);
+        s.setFloat("screen_width", instance.size.w);
+        s.setFloat("screen_height", instance.size.h);
     }
 
     pub fn resize(w: usize, h: usize) void {
-        instance.size = .{ .x = @floatFromInt(w), .y = @floatFromInt(h) };
+        instance.size = .{ .w = @floatFromInt(w), .h = @floatFromInt(h) };
 
         zgl.viewport(0, 0, w, h);
 

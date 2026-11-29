@@ -17,8 +17,10 @@ const Popup = drawers.Popup;
 
 const Rect = math.Rect;
 const Vec2 = math.Vec2;
+const Size = math.Size;
 const Color = math.Color;
 
+const ShaderManager = util.ShaderManager;
 const SpriteBatch = util.SpriteBatch;
 const Texture = util.Texture;
 const Shader = util.Shader;
@@ -54,7 +56,7 @@ const SettingsData = struct {
 
     value: []const u8,
 
-    pub fn draw(self: *Self, font_shader: *Shader, bnds: *Rect, font: *Font, _: *Window.Data.WindowContents.WindowProps) !void {
+    pub fn draw(self: *Self, bnds: *Rect, font: *Font, _: *Window.Data.WindowContents.WindowProps) !void {
         self.bnds = bnds.*;
 
         if (self.focused_pane) |focused| {
@@ -64,7 +66,6 @@ const SettingsData = struct {
             for (settings.SETTINGS[focused].entries, 0..) |item, idx| {
                 // draw name
                 try font.draw(.{
-                    .shader = font_shader,
                     .text = item.setting,
                     .pos = .{ .x = 16 + bnds.x + pos.x, .y = bnds.y + pos.y },
                 });
@@ -72,8 +73,8 @@ const SettingsData = struct {
                 // check click
                 if ((Rect{ .x = pos.x, .y = pos.y, .w = bnds.w, .h = font.size }).contains(self.mousepos)) {
                     self.hover_idx = idx;
-                    self.icons[4].data.size.x = bnds.w;
-                    self.icons[4].data.size.y = font.size;
+                    self.icons[4].data.size.w = bnds.w;
+                    self.icons[4].data.size.h = font.size;
                     try SpriteBatch.global.draw(Sprite, &self.icons[4], self.shader, .{ .x = bnds.x + pos.x, .y = bnds.y + pos.y });
                 }
 
@@ -81,13 +82,11 @@ const SettingsData = struct {
                 const value = config.SettingManager.instance.get(item.key);
                 if (value) |val| {
                     try font.draw(.{
-                        .shader = font_shader,
                         .text = val,
                         .pos = .{ .x = 16 + bnds.x + pos.x + bnds.w / 3 * 2, .y = bnds.y + pos.y },
                     });
                 } else {
                     try font.draw(.{
-                        .shader = font_shader,
                         .text = "UNDEFINED",
                         .pos = .{ .x = 16 + bnds.x + pos.x + bnds.w / 3 * 2, .y = bnds.y + pos.y },
                         .color = .red,
@@ -103,10 +102,9 @@ const SettingsData = struct {
             self.hover_idx = null;
             for (settings.SETTINGS, 0..) |panel, idx| {
                 const size = font.sizeText(.{ .text = panel.name });
-                const xo = (128 - size.x) / 2;
+                const xo = (128 - size.w) / 2;
 
                 try font.draw(.{
-                    .shader = font_shader,
                     .text = panel.name,
                     .pos = .{ .x = bnds.x + x + xo - 10, .y = bnds.y + 64 + y + 6 },
                 });
@@ -114,8 +112,8 @@ const SettingsData = struct {
                 try SpriteBatch.global.draw(Sprite, &self.icons[panel.icon], self.shader, .{ .x = bnds.x + x + 6 + 16, .y = bnds.y + y + 6 });
 
                 if (idx == self.selected) {
-                    self.icons[4].data.size.x = 64;
-                    self.icons[4].data.size.y = 64;
+                    self.icons[4].data.size.w = 64;
+                    self.icons[4].data.size.h = 64;
 
                     try SpriteBatch.global.draw(Sprite, &self.icons[4], self.shader, .{ .x = bnds.x + x + 6 + 16, .y = bnds.y + y + 6 });
                 }
@@ -133,11 +131,11 @@ const SettingsData = struct {
         }
 
         // draw menubar
-        self.menubar.data.size.x = bnds.w;
+        self.menubar.data.size.w = bnds.w;
         try SpriteBatch.global.draw(Sprite, &self.menubar, self.shader, .{ .x = bnds.x, .y = bnds.y });
 
-        self.text_box[0].data.size.x = bnds.w - 46;
-        self.text_box[1].data.size.x = bnds.w - 50;
+        self.text_box[0].data.size.w = bnds.w - 46;
+        self.text_box[1].data.size.w = bnds.w - 50;
         try SpriteBatch.global.draw(Sprite, &self.text_box[0], self.shader, .{ .x = bnds.x + 42, .y = bnds.y + 2 });
         try SpriteBatch.global.draw(Sprite, &self.text_box[1], self.shader, .{ .x = bnds.x + 44, .y = bnds.y + 4 });
 
@@ -148,7 +146,6 @@ const SettingsData = struct {
         defer allocator.free(text);
 
         try font.draw(.{
-            .shader = font_shader,
             .text = text,
             .pos = .{ .x = bnds.x + 48, .y = bnds.y + 8 },
             .wrap = bnds.w - 56,
@@ -180,7 +177,7 @@ const SettingsData = struct {
         self.mousepos = .{ .x = x, .y = y };
     }
 
-    pub fn click(self: *Self, _: Vec2, mousepos: Vec2, btn: i32, kind: events.input.ClickKind) !void {
+    pub fn click(self: *Self, _: Size, mousepos: Vec2, btn: i32, kind: events.input.ClickKind) !void {
         if (self.focused_pane) |focused| {
             if (kind == .single) {
                 if (self.hover_idx) |hover_idx| {
@@ -290,33 +287,33 @@ const SettingsData = struct {
     }
 };
 
-pub fn init(shader: *Shader) !Window.Data.WindowContents {
+pub fn init() !Window.Data.WindowContents {
     const self = try allocator.create(SettingsData);
 
     self.* = .{
-        .shader = shader,
+        .shader = ShaderManager.get("base").?,
         .highlight = .atlas("ui", .{
             .source = .{ .x = 3.0 / 8.0, .y = 4.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .x = 2.0, .y = 28.0 },
+            .size = .{ .w = 2.0, .h = 28.0 },
         }),
         .menubar = .atlas("ui", .{
             .source = .{ .x = 4.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 4.0 / 8.0 },
-            .size = .{ .y = 40.0 },
+            .size = .{ .h = 40.0 },
         }),
         .text_box = .{
             .atlas("ui", .{
                 .source = .{ .x = 2.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 2.0, .y = 32.0 },
+                .size = .{ .w = 2.0, .h = 32.0 },
             }),
             .atlas("ui", .{
                 .source = .{ .x = 3.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 2.0, .y = 28.0 },
+                .size = .{ .w = 2.0, .h = 28.0 },
             }),
         },
         .icons = undefined,
         .back_button = .atlas("icons", .{
             .source = .{ .x = 3.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .x = 32.0, .y = 32.0 },
+            .size = .{ .w = 32.0, .h = 32.0 },
         }),
         .value = "",
     };
@@ -326,7 +323,7 @@ pub fn init(shader: *Shader) !Window.Data.WindowContents {
 
         self.icons[idx] = .atlas("big_icons", .{
             .source = .{ .x = i / 8.0, .y = 1.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .x = 64, .y = 64 },
+            .size = .{ .w = 64, .h = 64 },
         });
     }
 

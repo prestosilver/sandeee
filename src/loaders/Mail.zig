@@ -20,15 +20,15 @@ pub fn load(self: *const Self) !void {
     try mail.EmailManager.instance.loadFromFolder(self.folder);
 
     mail.EmailManager.instance.loadStateFile(strings.EMAIL_DATA_PATH) catch {};
-
-    log.debug("Loaded emails {s}", .{self.folder});
 }
 
-pub fn unload(self: *const Self) void {
+pub fn unload(_: *const Self) void {
     // save email data
     mail.EmailManager.instance.saveStateFile(strings.EMAIL_DATA_PATH) catch |err|
         log.err("Email progress save failed {}", .{err});
     mail.EmailManager.instance.deinit();
+}
 
-    log.debug("Unloaded emails {s}", .{self.folder});
+pub fn format(self: Self, writer: anytype) !void {
+    try writer.print("email folder '{s}'", .{self.folder});
 }

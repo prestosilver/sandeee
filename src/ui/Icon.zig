@@ -10,6 +10,7 @@ const Sprite = drawers.Sprite;
 const Color = math.Color;
 const Rect = math.Rect;
 const Vec2 = math.Vec2;
+const Size = math.Size;
 
 const SpriteBatch = util.SpriteBatch;
 const Shader = util.Shader;
@@ -18,7 +19,6 @@ const log = util.log;
 
 const Context = ui.Context;
 const Element = ui.Element;
-const Size = ui.Element.Size;
 
 const Icon = @This();
 
@@ -34,7 +34,7 @@ pub fn init(self: *Icon, context: *ui.Context, name: []const u8) void {
         .base = .init(context, name, ui.Icon, .{}),
         .sprite = .blank(.{
             .source = .{ .w = 1, .h = 1 },
-            .size = .{ .x = 16, .y = 16 },
+            .size = .{ .w = 16, .h = 16 },
         }),
     };
 }
@@ -42,17 +42,14 @@ pub fn init(self: *Icon, context: *ui.Context, name: []const u8) void {
 pub fn measure(element: *const Element, _: Size) Size {
     const self: *const Icon = @fieldParentPtr("base", element);
 
-    return .{
-        .w = self.sprite.data.size.x,
-        .h = self.sprite.data.size.y,
-    };
+    return self.sprite.data.size;
 }
 
 pub fn draw(element: *Element) void {
     const self: *Icon = @fieldParentPtr("base", element);
     const context = element.context;
 
-    if (self.sprite.data.size.x == 0 or self.sprite.data.size.y == 0) return;
+    if (self.sprite.data.size.w == 0 or self.sprite.data.size.h == 0) return;
 
     const content_rect = element.contentRect();
     if (content_rect.w <= 0 or content_rect.h <= 0) return;
@@ -62,13 +59,13 @@ pub fn draw(element: *Element) void {
 
     const x = switch (self.h_align) {
         .left => content_rect.x,
-        .center => content_rect.x + (content_rect.w - self.sprite.data.size.x) / 2.0,
-        .right => content_rect.x + (content_rect.w - self.sprite.data.size.x),
+        .center => content_rect.x + (content_rect.w - self.sprite.data.size.w) / 2.0,
+        .right => content_rect.x + (content_rect.w - self.sprite.data.size.w),
     };
     const y = switch (self.v_align) {
         .top => content_rect.y,
-        .center => content_rect.y + (content_rect.h - self.sprite.data.size.y) / 2.0,
-        .bottom => content_rect.y + (content_rect.h - self.sprite.data.size.y),
+        .center => content_rect.y + (content_rect.h - self.sprite.data.size.h) / 2.0,
+        .bottom => content_rect.y + (content_rect.h - self.sprite.data.size.h),
     };
 
     context.drawSprite(&self.sprite, .{ .x = x, .y = y });

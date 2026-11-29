@@ -13,6 +13,7 @@ const Rect = math.Rect;
 const Vec2 = math.Vec2;
 const Color = math.Color;
 
+const ShaderManager = util.ShaderManager;
 const SpriteBatch = util.SpriteBatch;
 const Shader = util.Shader;
 const Font = util.Font;
@@ -26,11 +27,11 @@ const window_events = events.windows;
 var outline_sprites = [_]Sprite{
     .atlas("ui", .{
         .source = .{ .x = 2.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-        .size = .{ .x = 32, .y = 32 },
+        .size = .{ .w = 32, .h = 32 },
     }),
     .atlas("ui", .{
         .source = .{ .x = 3.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-        .size = .{ .x = 32, .y = 32 },
+        .size = .{ .w = 32, .h = 32 },
     }),
 };
 
@@ -91,15 +92,13 @@ pub const PopupConfirm = struct {
     data: *const anyopaque,
     message: []const u8,
     buttons: []const ConfirmButton,
-    shader: *Shader,
 
     single_width: f32 = 1,
 
-    pub fn draw(self: *Self, shader: *Shader, bnds: Rect, font: *Font) !void {
+    pub fn draw(self: *Self, bnds: Rect, font: *Font) !void {
         const midy = bnds.y + bnds.h / 2;
 
         try font.draw(.{
-            .shader = shader,
             .pos = bnds.location(),
             .text = self.message,
             .color = .black,
@@ -110,24 +109,25 @@ pub const PopupConfirm = struct {
         for (self.buttons, 0..) |btn, idx| {
             const width = font.sizeText(.{
                 .text = btn.text,
-            }).x;
+            }).w;
 
             const startx = ((self.single_width - width) / 2) + bnds.x + (self.single_width) * @as(f32, @floatFromInt(idx));
 
-            outline_sprites[0].data.size = Vec2{
-                .x = width + 10,
-                .y = font.size + 8,
+            outline_sprites[0].data.size = .{
+                .w = width + 10,
+                .h = font.size + 8,
             };
-            outline_sprites[1].data.size = Vec2{
-                .x = width + 6,
-                .y = font.size + 4,
+            outline_sprites[1].data.size = .{
+                .w = width + 6,
+                .h = font.size + 4,
             };
 
-            try SpriteBatch.global.draw(Sprite, &outline_sprites[0], self.shader, .{ .x = startx - 4, .y = midy - 4 });
-            try SpriteBatch.global.draw(Sprite, &outline_sprites[1], self.shader, .{ .x = startx - 2, .y = midy - 2 });
+            const shader = ShaderManager.get("base").?;
+
+            try SpriteBatch.global.draw(Sprite, &outline_sprites[0], shader, .{ .x = startx - 4, .y = midy - 4 });
+            try SpriteBatch.global.draw(Sprite, &outline_sprites[1], shader, .{ .x = startx - 2, .y = midy - 2 });
 
             try font.draw(.{
-                .shader = shader,
                 .pos = .{
                     .x = startx,
                     .y = midy,

@@ -42,7 +42,7 @@ pub const new = struct {
             graphics.Context.makeCurrent();
             defer graphics.Context.makeNotCurrent();
 
-            try TextureManager.instance.put(result, Texture.init());
+            try TextureManager.put(result, Texture.init());
         }
 
         texture_idx = texture_idx +% 1;
@@ -56,7 +56,7 @@ pub const row = struct {
         const idx = data[0];
         var tmp = data[1..];
 
-        const texture = TextureManager.instance.get(&.{idx}) orelse return;
+        const texture = TextureManager.get(&.{idx}) orelse return;
 
         while (tmp.len > 8) {
             const len = std.mem.bytesToValue(u8, &tmp[0]);
@@ -79,7 +79,7 @@ pub const pixel = struct {
         const idx = data[0];
         var tmp = data[1..];
 
-        const texture = TextureManager.instance.get(&.{idx}) orelse return;
+        const texture = TextureManager.get(&.{idx}) orelse return;
 
         while (tmp.len > 7) {
             const x = std.mem.bytesToValue(u16, tmp[0..2]);
@@ -101,7 +101,7 @@ pub const destroy = struct {
         defer graphics.Context.makeNotCurrent();
 
         const idx = data[0];
-        TextureManager.instance.remove(&.{idx});
+        TextureManager.remove(&.{idx});
     }
 };
 
@@ -110,7 +110,7 @@ pub const upload = struct {
         if (data.len == 1) {
             const idx = data[0];
 
-            const texture = TextureManager.instance.get(&.{idx}) orelse return;
+            const texture = TextureManager.get(&.{idx}) orelse return;
             try texture.upload();
 
             return;
@@ -119,7 +119,7 @@ pub const upload = struct {
         const idx = data[0];
         const image = data[1..];
 
-        const texture = TextureManager.instance.get(&.{idx}) orelse return;
+        const texture = TextureManager.get(&.{idx}) orelse return;
         texture.loadMem(image) catch {
             return error.InvalidPsuedoData;
         };
@@ -134,7 +134,7 @@ pub const save = struct {
         const idx = data[0];
         const image = data[1..];
 
-        const texture = TextureManager.instance.get(&.{idx}) orelse return;
+        const texture = TextureManager.get(&.{idx}) orelse return;
 
         if (vm_instance) |vmi| {
             const root = try vmi.root.resolve();
@@ -142,8 +142,8 @@ pub const save = struct {
 
             const conts = try std.mem.concat(allocator, u8, &.{
                 "eimg",
-                std.mem.asBytes(&@as(i16, @intFromFloat(texture.size.x))),
-                std.mem.asBytes(&@as(i16, @intFromFloat(texture.size.y))),
+                std.mem.asBytes(&@as(i16, @intFromFloat(texture.size.w))),
+                std.mem.asBytes(&@as(i16, @intFromFloat(texture.size.h))),
                 std.mem.sliceAsBytes(texture.buffer),
             });
             defer allocator.free(conts);

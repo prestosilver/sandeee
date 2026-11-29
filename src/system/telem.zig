@@ -17,6 +17,7 @@ const Rect = math.Rect;
 
 const files = system.files;
 
+const Shader = util.Shader;
 const allocator = util.allocator;
 const log = util.log;
 

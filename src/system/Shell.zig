@@ -53,9 +53,6 @@ pub const Result = struct {
     }
 };
 
-pub var shader: *Shader = undefined;
-pub var font_shader: *Shader = undefined;
-
 const ShellError = error{
     MissingParameter,
     BadASMFile,
@@ -389,7 +386,7 @@ pub const window_commands = .{
                 const shell_root = try shell.root.resolve();
                 const window: Window = .atlas("win", .{
                     .source = .{ .w = 1, .h = 1 },
-                    .contents = try windows.web.init(shader),
+                    .contents = try windows.web.init(),
                     .active = true,
                 });
                 var url_data: ?[]const u8 = null;
@@ -431,7 +428,7 @@ pub const window_commands = .{
         .func = struct {
             fn task(_: *Shell, _: *Params) !Result {
                 const window: Window = .atlas("win", .{
-                    .contents = try windows.tasks.init(shader),
+                    .contents = try windows.tasks.init(),
                     .active = true,
                 });
                 try events.EventManager.event_window_create.send(.{ .window = window });
@@ -447,7 +444,7 @@ pub const window_commands = .{
         .func = struct {
             fn settings(_: *Shell, _: *Params) !Result {
                 const window: Window = .atlas("win", .{
-                    .contents = try windows.settings.init(shader),
+                    .contents = try windows.settings.init(),
                     .active = true,
                 });
                 try events.EventManager.event_window_create.send(.{ .window = window });
@@ -463,7 +460,7 @@ pub const window_commands = .{
         .func = struct {
             fn launch(_: *Shell, _: *Params) !Result {
                 const window: Window = .atlas("win", .{
-                    .contents = try windows.apps.init(shader),
+                    .contents = try windows.apps.init(),
                     .active = true,
                 });
                 try events.EventManager.event_window_create.send(.{ .window = window });
@@ -480,15 +477,14 @@ pub const window_commands = .{
             fn logout(_: *Shell, _: *Params) !Result {
                 const adds = try allocator.create(popups.quit.PopupQuit);
                 adds.* = .{
-                    .shader = shader,
                     .icons = .{
                         .atlas("bar", .{
                             .source = .{ .y = 11.0 / TOTAL_BAR_SPRITES, .w = 1.0, .h = 1.0 / TOTAL_BAR_SPRITES },
-                            .size = .{ .x = 64, .y = 64 },
+                            .size = .{ .w = 64, .h = 64 },
                         }),
                         .atlas("bar", .{
                             .source = .{ .y = 12.0 / TOTAL_BAR_SPRITES, .w = 1.0, .h = 1.0 / TOTAL_BAR_SPRITES },
-                            .size = .{ .x = 64, .y = 64 },
+                            .size = .{ .w = 64, .h = 64 },
                         }),
                     },
                 };
@@ -500,8 +496,8 @@ pub const window_commands = .{
                         .pos = .initCentered(.{
                             .x = 0,
                             .y = 0,
-                            .w = graphics.Context.instance.size.x,
-                            .h = graphics.Context.instance.size.y,
+                            .w = graphics.Context.instance.size.w,
+                            .h = graphics.Context.instance.size.h,
                         }, 350, 125),
                         .contents = .init(adds),
                     }),
@@ -520,7 +516,7 @@ pub const window_commands = .{
         .func = struct {
             fn files(_: *Shell, _: *Params) !Result {
                 const window: Window = .atlas("win", .{
-                    .contents = try windows.explorer.init(shader),
+                    .contents = try windows.explorer.init(),
                     .active = true,
                 });
                 try events.EventManager.event_window_create.send(.{ .window = window });
@@ -539,7 +535,7 @@ pub const email_commands = .{
         .func = struct {
             fn mail(_: *Shell, _: *Params) !Result {
                 const window: Window = .atlas("win", .{
-                    .contents = try windows.email.init(shader),
+                    .contents = try windows.email.init(),
                     .active = true,
                 });
                 try events.EventManager.event_window_create.send(.{ .window = window });

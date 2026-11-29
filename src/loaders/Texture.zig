@@ -17,28 +17,51 @@ const log = util.log;
 const Self = @This();
 
 name: []const u8,
-path: []const u8,
+data: union(enum) {
+    path: []const u8,
+    data: []const u8,
+},
 
 pub fn load(self: *const Self) !void {
-    const path = config.SettingManager.instance.get(self.path) orelse
-        self.path;
-
     var loaded_tex = Texture.init();
 
-    if (loaded_tex.loadFile(path)) {
-        try loaded_tex.upload();
-        try TextureManager.instance.put(self.name, loaded_tex);
-        log.debug("Loaded texture {s}", .{self.path});
-    } else |err| {
-        log.err("Could not load texture {s}, {s}", .{ self.path, @errorName(err) });
+    switch (self.data) {
+        .path => |in_path| {
+            const path = config.SettingManager.instance.get(in_path) orelse
+                in_path;
+
+            if (loaded_tex.loadFile(path)) {
+                try loaded_tex.upload();
+            } else |err| {
+                log.err("Could not load {s} texture {s}, {s}", .{ self.name, in_path, @errorName(err) });
+            }
+        },
+        .data => |mem| {
+            if (loaded_tex.loadMem(mem)) {
+                try loaded_tex.upload();
+            } else |err| {
+                log.err("Could not load {s} texture from memory, {s}", .{ self.name, @errorName(err) });
+            }
+        },
     }
+    try TextureManager.put(self.name, loaded_tex);
 }
 
 pub fn unload(self: *const Self) void {
     graphics.Context.makeCurrent();
     defer graphics.Context.makeNotCurrent();
 
-    TextureManager.instance.remove(self.name);
+    TextureManager.remove(self.name);
+}
 
-    log.debug("Unloaded texture {s}", .{self.path});
+pub fn format(self: Self, writer: anytype) !void {
+    switch (self.data) {
+        .path => {
+            try writer.print("texture '{s}'", .{self.name});
+        },
+
+        .data => {
+            try writer.print("texture '{s}' from memory", .{self.name});
+        },
+    }
 }

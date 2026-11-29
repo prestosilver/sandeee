@@ -120,7 +120,7 @@ These are tasks that only affect the codebase.
         - [ ] IO File Interface 
     - [ ] Input boxes
       - [X] Impl
-      - [ ] Password mode
+      - [X] Password mode
       - [ ] Directory filters
     - [ ] Item menu
       - [ ] List view

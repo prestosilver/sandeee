@@ -38,15 +38,17 @@ pub fn load(self: *const Self) !void {
 
 pub fn unload(self: *const Self) void {
     self.output.deinit();
+}
 
+pub fn format(self: Self, writer: anytype) !void {
     switch (self.data) {
         .path => |config_path| {
             const path = config.SettingManager.instance.get(config_path) orelse config_path;
-            log.debug("Unloaded sound {s}", .{path});
+            try writer.print("sound '{s}'", .{path});
         },
 
         .mem => |data| {
-            log.debug("Unloaded sound {} bytes", .{data.len});
+            try writer.print("sound '{} bytes'", .{data.len});
         },
     }
 }

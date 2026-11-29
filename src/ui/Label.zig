@@ -7,6 +7,7 @@ const ui = @import("../ui.zig");
 const Color = math.Color;
 const Rect = math.Rect;
 const Vec2 = math.Vec2;
+const Size = math.Size;
 
 const SpriteBatch = util.SpriteBatch;
 const Shader = util.Shader;
@@ -15,7 +16,6 @@ const log = util.log;
 
 const Context = ui.Context;
 const Element = ui.Element;
-const Size = ui.Element.Size;
 
 const Label = @This();
 
@@ -39,7 +39,7 @@ pub fn measure(element: *const Element, _: Size) Size {
     const self: *const Label = @fieldParentPtr("base", element);
 
     if (self.text.len == 0)
-        return .{ .w = 0, .h = 0 };
+        return .zero;
 
     const size = element.context.font.sizeText(.{
         .text = self.text,
@@ -49,10 +49,7 @@ pub fn measure(element: *const Element, _: Size) Size {
 
     log.info("text '{s}' size {any}", .{ self.text, size });
 
-    return .{
-        .w = size.x,
-        .h = size.y,
-    };
+    return size;
 }
 
 pub fn draw(element: *Element) void {

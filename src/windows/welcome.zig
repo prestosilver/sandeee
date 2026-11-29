@@ -16,10 +16,11 @@ const Popup = drawers.Popup;
 
 const Rect = math.Rect;
 const Vec2 = math.Vec2;
+const Size = math.Size;
 const Color = math.Color;
-const Size = ui.Element.Size;
 
 const TextureManager = util.TextureManager;
+const ShaderManager = util.ShaderManager;
 const SpriteBatch = util.SpriteBatch;
 const HttpClient = util.HttpClient;
 const Texture = util.Texture;
@@ -46,10 +47,9 @@ pub const WelcomeData = struct {
 
     ui_data: ui.Context.Wrapper(@import("welcome.zon")) = undefined,
 
-    pub fn draw(self: *Self, font_shader: *Shader, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
+    pub fn draw(self: *Self, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
         props.no_min = true;
 
-        self.ui_data.context.font_shader = font_shader;
         self.ui_data.context.font = font;
 
         props.clear_color = .gray(0.75);
@@ -77,7 +77,7 @@ pub const WelcomeData = struct {
         self.ui_data.context.textInput(char_string);
     }
 
-    pub fn click(self: *Self, _: Vec2, _: Vec2, btn: i32, kind: events.input.ClickKind) !void {
+    pub fn click(self: *Self, _: Size, _: Vec2, btn: i32, kind: events.input.ClickKind) !void {
         self.ui_data.context.mouseClick(kind, btn);
     }
 
@@ -92,16 +92,16 @@ fn clickDisable(_: *ui.Element, ev: *ui.Context.Event, _: *anyopaque) bool {
     return true;
 }
 
-pub fn init(shader: *Shader) !Window.Data.WindowContents {
+pub fn init() !Window.Data.WindowContents {
     const self = try allocator.create(WelcomeData);
 
     // TODO: undefined here is kinda annoying, should feed fonts in through the main
     self.* = .{};
     self.ui_data.init(
         &SpriteBatch.global,
-        shader,
+        ShaderManager.get("base").?,
         undefined,
-        undefined,
+        ShaderManager.get("font").?,
         .{ .x = 600, .y = 350 },
     );
 

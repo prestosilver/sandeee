@@ -13,6 +13,7 @@ const math = @import("../math.zig");
 
 const Sprite = drawers.Sprite;
 
+const ShaderManager = util.ShaderManager;
 const SpriteBatch = util.SpriteBatch;
 const Shader = util.Shader;
 const Font = util.Font;
@@ -21,6 +22,7 @@ const graphics = util.graphics;
 const audio = util.audio;
 
 const Color = math.Color;
+const Size = math.Size;
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
 
@@ -46,9 +48,7 @@ const SETTINGS = [_][3][]const u8{
 
 const MAX_VALUE_LEN = 16;
 
-shader: *Shader,
 face: *Font,
-font_shader: *Shader,
 load_sprite: Sprite,
 select_sound: *audio.Sound,
 
@@ -117,13 +117,14 @@ pub fn updateSettingsVals(self: *GSInstaller) ![]const u8 {
     return result.toOwnedSlice();
 }
 
-pub fn draw(self: *GSInstaller, size: Vec2) !void {
+pub fn draw(self: *GSInstaller, size: Size) !void {
     var y: f32 = 100 - self.offset;
-    defer self.offset = @max(@as(f32, 0), (y + self.offset) - (size.y - 100));
+    defer self.offset = @max(@as(f32, 0), (y + self.offset) - (size.h - 100));
+
+    const shader = ShaderManager.get("base").?;
 
     const title_text = "BootEEE Installer v_" ++ strings.BOOTEEE_VERSION_TEXT;
     try self.face.draw(.{
-        .shader = self.font_shader,
         .text = title_text,
         .pos = .{ .x = 100, .y = y },
         .color = .{ .r = 1, .b = 1, .g = 1 },
@@ -131,7 +132,6 @@ pub fn draw(self: *GSInstaller, size: Vec2) !void {
     y += self.face.size * 2;
 
     try self.face.draw(.{
-        .shader = self.font_shader,
         .text = "Please Enter new disk name:",
         .pos = .{ .x = 100, .y = y },
         .color = .{ .r = 1, .b = 1, .g = 1 },
@@ -139,7 +139,6 @@ pub fn draw(self: *GSInstaller, size: Vec2) !void {
     y += self.face.size * 1;
 
     try self.face.draw(.{
-        .shader = self.font_shader,
         .text = self.disk_name.items,
         .pos = .{ .x = 100, .y = y },
         .color = .{ .r = 1, .b = 1, .g = 1 },
@@ -158,39 +157,36 @@ pub fn draw(self: *GSInstaller, size: Vec2) !void {
         defer allocator.free(text);
 
         try self.face.draw(.{
-            .shader = self.font_shader,
             .text = text,
             .pos = .{ .x = 100, .y = y },
-            .wrap = graphics.Context.instance.size.x - 200,
+            .wrap = graphics.Context.instance.size.w - 200,
             .color = .{ .r = 1, .b = 1, .g = 1 },
         });
 
         y += self.face.sizeText(.{
             .text = text,
-            .wrap = graphics.Context.instance.size.x - 200,
-        }).y;
+            .wrap = graphics.Context.instance.size.w - 200,
+        }).h;
     }
 
     if (@backingInt(self.status) < @backingInt(Status.installing)) return;
 
     y += self.face.size * 2;
     try self.face.draw(.{
-        .shader = self.font_shader,
         .text = "Installing...",
         .pos = .{ .x = 100, .y = y },
         .color = .{ .r = 1, .b = 1, .g = 1 },
     });
     y += self.face.size * 2;
 
-    self.load_sprite.data.size.x = (size.x - 200);
-    if (self.status == .installing) self.load_sprite.data.size.x *= 1 - self.timer;
-    try SpriteBatch.global.draw(Sprite, &self.load_sprite, self.shader, .{ .x = 100, .y = y });
+    self.load_sprite.data.size.w = (size.w - 200);
+    if (self.status == .installing) self.load_sprite.data.size.w *= 1 - self.timer;
+    try SpriteBatch.global.draw(Sprite, &self.load_sprite, shader, .{ .x = 100, .y = y });
 
     if (@backingInt(self.status) < @backingInt(Status.done)) return;
 
     y += self.face.size * 2;
     try self.face.draw(.{
-        .shader = self.font_shader,
         .text = "Done!",
         .pos = .{ .x = 100, .y = y },
         .color = .{ .r = 1, .b = 1, .g = 1 },
@@ -201,7 +197,6 @@ pub fn draw(self: *GSInstaller, size: Vec2) !void {
     defer allocator.free(reboot_text);
 
     try self.face.draw(.{
-        .shader = self.font_shader,
         .text = reboot_text,
         .pos = .{ .x = 100, .y = y },
         .color = .{ .r = 1, .b = 1, .g = 1 },

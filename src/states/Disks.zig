@@ -14,6 +14,7 @@ const util = @import("../util.zig");
 const data = @import("../data.zig");
 
 const Color = math.Color;
+const Size = math.Size;
 const Rect = math.Rect;
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
@@ -22,6 +23,7 @@ const Sprite = drawers.Sprite;
 
 const files = system.files;
 
+const ShaderManager = util.ShaderManager;
 const SpriteBatch = util.SpriteBatch;
 const DiskSorter = util.DiskSorter;
 const Shader = util.Shader;
@@ -49,8 +51,6 @@ pub var autoload_disk: ?[]const u8 = null;
 pub var autorecover_disk: ?[]const u8 = null;
 
 face: *Font,
-font_shader: *Shader,
-shader: *Shader,
 logo_sprite: Sprite,
 disk: *?[]u8,
 blip_sound: *audio.Sound,
@@ -159,13 +159,14 @@ pub fn update(self: *GSDisks, dt: f32) !void {
     }
 }
 
-pub fn draw(self: *GSDisks, _: Vec2) !void {
+pub fn draw(self: *GSDisks, _: Size) !void {
     var pos = Vec2{ .x = 100, .y = 100 };
-
     var line_buf: [256]u8 = undefined;
 
-    try SpriteBatch.global.draw(Sprite, &self.logo_sprite, self.shader, .{ .x = pos.x, .y = pos.y });
-    pos.y += self.logo_sprite.data.size.y;
+    const shader = ShaderManager.get("base").?;
+
+    try SpriteBatch.global.draw(Sprite, &self.logo_sprite, shader, .{ .x = pos.x, .y = pos.y });
+    pos.y += self.logo_sprite.data.size.h;
 
     {
         const line = if (self.auto)
@@ -174,21 +175,19 @@ pub fn draw(self: *GSDisks, _: Vec2) !void {
             try std.mem.print(&line_buf, "{s}\nFor SandEEE v_{s}\nAutoboot canceled", .{ strings.BOOTEEE_VERSION_TEXT, strings.SANDEEE_VERSION_TEXT });
 
         try self.face.draw(.{
-            .shader = self.font_shader,
             .text = line,
-            .wrap = graphics.Context.instance.size.x - 200,
+            .wrap = graphics.Context.instance.size.w - 200,
             .pos = pos,
             .color = TEXT_COLOR,
         });
 
         pos.y += self.face.sizeText(.{
             .text = line,
-            .wrap = graphics.Context.instance.size.x - 200,
-        }).y;
+            .wrap = graphics.Context.instance.size.w - 200,
+        }).h;
     }
 
     try self.face.draw(.{
-        .shader = self.font_shader,
         .text = "Select a disk",
         .pos = pos,
         .color = TEXT_COLOR,
@@ -203,7 +202,6 @@ pub fn draw(self: *GSDisks, _: Vec2) !void {
             }
 
             try self.face.draw(.{
-                .shader = self.font_shader,
                 .text = line,
                 .pos = pos,
                 .color = TEXT_COLOR,

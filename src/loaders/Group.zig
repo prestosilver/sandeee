@@ -9,9 +9,14 @@ sleep: std.Io.Duration = if (builtin.mode == .debug)
     .fromMilliseconds(0)
 else
     .fromMilliseconds(100),
+name: []const u8,
 
 pub fn load(self: *const Self) !void {
     try std.Io.sleep(util.io, self.sleep, .awake);
 }
 
 pub fn unload(_: *const Self) void {}
+
+pub fn format(self: Self, writer: anytype) !void {
+    try writer.print("{s}", .{self.name});
+}

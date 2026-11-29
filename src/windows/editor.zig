@@ -15,11 +15,13 @@ const Popup = drawers.Popup;
 
 const Rect = math.Rect;
 const Vec2 = math.Vec2;
+const Size = math.Size;
 const IVec2 = math.IVec2;
 const Color = math.Color;
 
 const popups = windows.popups;
 
+const ShaderManager = util.ShaderManager;
 const SpriteBatch = util.SpriteBatch;
 const Texture = util.Texture;
 const Shader = util.Shader;
@@ -211,7 +213,7 @@ pub const EditorData = struct {
         row.err = err;
     }
 
-    pub fn draw(self: *Self, shader: *Shader, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
+    pub fn draw(self: *Self, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
         if (props.scroll == null) {
             props.scroll = .{
                 .offset_start = 40,
@@ -222,7 +224,7 @@ pub const EditorData = struct {
 
         const char_size = font.sizeText(.{
             .text = "A",
-        }).x;
+        }).w;
 
         if (self.buffer) |_| {
             const file_name = if (self.file) |file| file.name else "[New File]";
@@ -234,10 +236,10 @@ pub const EditorData = struct {
             try props.setTitle(title);
         }
 
-        self.menubar.data.size.x = bnds.w;
+        self.menubar.data.size.w = bnds.w;
 
-        self.num_left.data.size.y = bnds.h - 40;
-        self.num_right.data.size.y = bnds.h - 40;
+        self.num_left.data.size.h = bnds.h - 40;
+        self.num_right.data.size.h = bnds.h - 40;
 
         // draw number sidebar
         try SpriteBatch.global.draw(Sprite, &self.num_left, self.shader, .{ .x = bnds.x, .y = bnds.y + 40 });
@@ -304,7 +306,6 @@ pub const EditorData = struct {
                 defer allocator.free(render_text);
 
                 try font.draw(.{
-                    .shader = shader,
                     .text = render_text,
                     .pos = .{ .x = bnds.x + 82, .y = y },
                     .wrap = bnds.w - 82,
@@ -315,7 +316,6 @@ pub const EditorData = struct {
                 const linenr = try std.mem.print(&linenr_buf, "{}", .{lineidx + 1});
 
                 try font.draw(.{
-                    .shader = shader,
                     .text = linenr,
                     .pos = .{ .x = bnds.x + 6, .y = y },
                 });
@@ -329,19 +329,19 @@ pub const EditorData = struct {
                     if (cursor_pos.y != lineidx) {
                         if (sel) {
                             // case 1: it started in a previous line
-                            self.sel.data.size.x = char_size * @as(f32, @floatFromInt(cursor_end.x));
-                            self.sel.data.size.y = font.size;
+                            self.sel.data.size.w = char_size * @as(f32, @floatFromInt(cursor_end.x));
+                            self.sel.data.size.h = font.size;
 
                             try SpriteBatch.global.draw(Sprite, &self.sel, self.shader, .{ .x = bnds.x + 82, .y = y });
                         } else {
                             // case 2: it started this line
-                            self.sel.data.size.x = char_size * @as(f32, @floatFromInt(render_text.len - cursor_end.x + 1));
-                            self.sel.data.size.y = font.size;
+                            self.sel.data.size.w = char_size * @as(f32, @floatFromInt(render_text.len - cursor_end.x + 1));
+                            self.sel.data.size.h = font.size;
 
                             const end_posx = font.sizeText(.{
                                 .text = render_text[0..end_render_len],
                                 .cursor = true,
-                            }).x;
+                            }).w;
 
                             try SpriteBatch.global.draw(Sprite, &self.sel, self.shader, .{ .x = bnds.x + 82 + end_posx, .y = y });
                         }
@@ -357,30 +357,30 @@ pub const EditorData = struct {
                     if (cursor_end.y == lineidx) {
                         // case 1: it started and ended this line
                         const width = max - min;
-                        self.sel.data.size.x = char_size * @as(f32, @floatFromInt(width));
-                        self.sel.data.size.y = font.size;
+                        self.sel.data.size.w = char_size * @as(f32, @floatFromInt(width));
+                        self.sel.data.size.h = font.size;
 
                         const min_posx = font.sizeText(.{
                             .text = render_text[0..min_render_len],
                             .cursor = true,
-                        }).x;
+                        }).w;
 
                         try SpriteBatch.global.draw(Sprite, &self.sel, self.shader, .{ .x = bnds.x + 82 + min_posx, .y = y });
                     } else if (sel) {
                         // case 2: it started in a previous line
-                        self.sel.data.size.x = char_size * @as(f32, @floatFromInt(cursor_pos.x));
-                        self.sel.data.size.y = font.size;
+                        self.sel.data.size.w = char_size * @as(f32, @floatFromInt(cursor_pos.x));
+                        self.sel.data.size.h = font.size;
 
                         try SpriteBatch.global.draw(Sprite, &self.sel, self.shader, .{ .x = bnds.x + 82, .y = y });
                     } else {
                         // case 3: it started this line
-                        self.sel.data.size.x = char_size * @as(f32, @floatFromInt(line.text.items.len - cursor_pos.x + 1));
-                        self.sel.data.size.y = font.size;
+                        self.sel.data.size.w = char_size * @as(f32, @floatFromInt(line.text.items.len - cursor_pos.x + 1));
+                        self.sel.data.size.h = font.size;
 
                         const end_posx = font.sizeText(.{
                             .text = render_text[0..start_render_len],
                             .cursor = true,
-                        }).x;
+                        }).w;
 
                         try SpriteBatch.global.draw(Sprite, &self.sel, self.shader, .{ .x = bnds.x + 82 + end_posx, .y = y });
                     }
@@ -394,18 +394,17 @@ pub const EditorData = struct {
                     const posx = font.sizeText(.{
                         .text = render_text[0..end_render_len],
                         .cursor = true,
-                    }).x;
+                    }).w;
 
                     try font.draw(.{
-                        .shader = shader,
                         .text = "|",
                         .pos = .{ .x = bnds.x + 82 + posx - 6, .y = y },
                     });
                 }
 
                 if (sel and cursor_pos.y != lineidx and cursor_end.y != lineidx) {
-                    self.sel.data.size.x = char_size * @as(f32, @floatFromInt(line.text.items.len + 1));
-                    self.sel.data.size.y = font.size;
+                    self.sel.data.size.w = char_size * @as(f32, @floatFromInt(line.text.items.len + 1));
+                    self.sel.data.size.h = font.size;
 
                     try SpriteBatch.global.draw(Sprite, &self.sel, self.shader, .{ .x = bnds.x + 82, .y = y });
                 }
@@ -424,7 +423,7 @@ pub const EditorData = struct {
         try SpriteBatch.global.draw(Sprite, &self.icons[2], self.shader, .{ .x = bnds.x + 74, .y = bnds.y + 4 });
     }
 
-    pub fn click(self: *Self, _: Vec2, mousepos: Vec2, btn: i32, kind: events.input.ClickKind) !void {
+    pub fn click(self: *Self, _: Size, mousepos: Vec2, btn: i32, kind: events.input.ClickKind) !void {
         if (kind == .up)
             self.click_down = false;
 
@@ -968,42 +967,42 @@ pub const EditorData = struct {
     }
 };
 
-pub fn init(shader: *Shader) !Window.Data.WindowContents {
+pub fn init() !Window.Data.WindowContents {
     const self = try allocator.create(EditorData);
 
     self.* = .{
         .menubar = .atlas("ui", .{
             .source = .{ .x = 4.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 4.0 / 8.0 },
-            .size = .{ .y = 40 },
+            .size = .{ .h = 40 },
         }),
         .num_left = .atlas("ui", .{
             .source = .{ .x = 4.0 / 8.0, .y = 4.0 / 8.0, .w = 2.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .x = 40 },
+            .size = .{ .w = 40 },
         }),
         .num_right = .atlas("ui", .{
             .source = .{ .x = 4.0 / 8.0, .y = 4.0 / 8.0, .w = 4.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .x = 40 },
+            .size = .{ .w = 40 },
         }),
         .icons = .{
             .atlas("icons", .{
                 .source = .{ .x = 1.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 32, .y = 32 },
+                .size = .{ .w = 32, .h = 32 },
             }),
             .atlas("icons", .{
                 .source = .{ .x = 0.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 32, .y = 32 },
+                .size = .{ .w = 32, .h = 32 },
             }),
             .atlas("icons", .{
                 .source = .{ .x = 2.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .x = 32, .y = 32 },
+                .size = .{ .w = 32, .h = 32 },
             }),
         },
         .sel = .atlas("ui", .{
             .color = .white,
             .source = .{ .x = 3.0 / 8.0, .y = 4.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .y = 6 },
+            .size = .{ .w = 6 },
         }),
-        .shader = shader,
+        .shader = ShaderManager.get("base").?,
     };
 
     return Window.Data.WindowContents.init(self, "editor", strings.EEE ++ "DT", .white);

@@ -9,6 +9,7 @@ const math = @import("../math.zig");
 const Rect = math.Rect;
 const Vec2 = math.Vec2;
 const Mat4 = math.Mat4;
+const Size = math.Size;
 const Color = math.Color;
 
 const graphics = util.graphics;
@@ -20,8 +21,8 @@ const files = system.files;
 const Texture = @This();
 
 tex: zgl.Texture = .invalid,
-size: Vec2,
-old_size: Vec2 = .{},
+size: Size,
+old_size: Size = .{},
 buffer: [][4]u8,
 
 pub fn deinit(self: *const Texture) void {
@@ -30,9 +31,9 @@ pub fn deinit(self: *const Texture) void {
 }
 
 pub inline fn setPixel(self: *const Texture, x: i32, y: i32, color: [4]u8) void {
-    if (x >= @as(i32, @intFromFloat(self.size.x)) or y >= @as(i32, @intFromFloat(self.size.y))) return;
+    if (x >= @as(i32, @intFromFloat(self.size.w)) or y >= @as(i32, @intFromFloat(self.size.h))) return;
 
-    const idx: usize = @intCast(x + @as(i32, @intFromFloat(self.size.x)) * y);
+    const idx: usize = @intCast(x + @as(i32, @intFromFloat(self.size.h)) * y);
 
     self.buffer[idx] = color;
 }
@@ -50,14 +51,14 @@ pub fn upload(self: *Texture) !void {
         self.tex.bind(.@"2d");
     }
 
-    if (self.size.x == 0 or self.size.y == 0) return;
+    if (self.size.w == 0 or self.size.h == 0) return;
 
-    if (self.size.x == self.old_size.x and
-        self.size.y == self.old_size.y)
+    if (self.size.w == self.old_size.w and
+        self.size.h == self.old_size.h)
     {
-        self.tex.subImage2D(0, 0, 0, @intFromFloat(self.size.x), @intFromFloat(self.size.y), .rgba, .unsigned_byte, @ptrCast(self.buffer));
+        self.tex.subImage2D(0, 0, 0, @intFromFloat(self.size.w), @intFromFloat(self.size.h), .rgba, .unsigned_byte, @ptrCast(self.buffer));
     } else {
-        zgl.textureImage2D(.@"2d", 0, .rgba, @intFromFloat(self.size.x), @intFromFloat(self.size.y), .rgba, .unsigned_byte, @ptrCast(self.buffer));
+        zgl.textureImage2D(.@"2d", 0, .rgba, @intFromFloat(self.size.w), @intFromFloat(self.size.h), .rgba, .unsigned_byte, @ptrCast(self.buffer));
         self.old_size = self.size;
     }
 }
@@ -65,12 +66,12 @@ pub fn upload(self: *Texture) !void {
 pub fn init() Texture {
     return .{
         .buffer = &.{},
-        .size = .{ .x = 0, .y = 0 },
+        .size = .{ .w = 0, .h = 0 },
     };
 }
 
-pub fn resize(self: *Texture, size: Vec2) !void {
-    self.buffer = try allocator.realloc(self.buffer, @intFromFloat(size.x * size.y));
+pub fn resize(self: *Texture, size: Size) !void {
+    self.buffer = try allocator.realloc(self.buffer, @intFromFloat(size.w * size.h));
     self.size = size;
 }
 
@@ -85,8 +86,8 @@ pub fn loadMem(self: *Texture, mem: []const u8) !void {
     }
 
     try self.resize(.{
-        .x = @floatFromInt(width),
-        .y = @floatFromInt(height),
+        .w = @floatFromInt(width),
+        .h = @floatFromInt(height),
     });
 
     @memcpy(std.mem.sliceAsBytes(self.buffer), mem[8..]);

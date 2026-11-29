@@ -13,12 +13,14 @@ const util = @import("../util.zig");
 const data = @import("../data.zig");
 
 const Color = math.Color;
+const Size = math.Size;
 const Rect = math.Rect;
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
 
 const Sprite = drawers.Sprite;
 
+const ShaderManager = util.ShaderManager;
 const SpriteBatch = util.SpriteBatch;
 const Texture = util.Texture;
 const Shader = util.Shader;
@@ -81,7 +83,6 @@ face: *Font,
 
 logo_sprite: Sprite,
 load_sprite: Sprite,
-shader: *Shader,
 disk: *?[]u8,
 
 loading_thread: ?std.Thread = null,
@@ -91,31 +92,35 @@ fn loadThread(in_self: *GSLoading, load_error: *?[]const u8) void {
 
     return struct {
         fn load(self: *GSLoading) !void {
-            var loader: Loader = try .init(loaders.Group{}, "Loaded everything");
+            var loader: Loader = try .init(loaders.Group{
+                .name = "game data",
+            });
 
             // files
             var files: Loader = try .init(loaders.Files{
                 .disk = self.disk.*.?,
-            }, null);
+            });
 
             // settings
             var settings: Loader = try .init(loaders.Settings{
                 .path = settings_path,
-            }, null);
+            });
 
             try settings.require(&files);
 
             try loader.require(&files);
             try loader.require(&settings);
 
-            var textures: Loader = try .init(loaders.Group{}, "Loaded textures");
+            var textures: Loader = try .init(loaders.Group{
+                .name = "Textures",
+            });
 
             var texture_loaders: [TEXTURE_NAMES.len]Loader = undefined;
             inline for (TEXTURE_NAMES, 0..) |texture_entry, i| {
                 texture_loaders[i] = try .init(loaders.Texture{
-                    .path = texture_entry[0],
                     .name = texture_entry[1],
-                }, null);
+                    .data = .{ .path = texture_entry[0] },
+                });
 
                 try textures.require(&texture_loaders[i]);
             }
@@ -129,25 +134,27 @@ fn loadThread(in_self: *GSLoading, load_error: *?[]const u8) void {
                 },
                 .output = self.face,
                 .name = "ui",
-            }, null);
+            });
 
             try face.require(&settings);
             try loader.require(&face);
 
             //// sounds
-            var sounds: Loader = try .init(loaders.Group{}, "Loaded sounds");
+            var sounds: Loader = try .init(loaders.Group{
+                .name = "Sounds",
+            });
 
             var login_sound_load: Loader = try .init(loaders.Sound{
                 .data = .{ .path = login_sound_path },
                 .output = &self.login_sound,
-            }, null);
+            });
 
             try sounds.require(&login_sound_load);
 
             var logout_sound_load: Loader = try .init(loaders.Sound{
                 .data = .{ .path = logout_sound_path },
                 .output = self.logout_sound,
-            }, null);
+            });
 
             try logout_sound_load.require(&settings);
             try sounds.require(&logout_sound_load);
@@ -155,7 +162,7 @@ fn loadThread(in_self: *GSLoading, load_error: *?[]const u8) void {
             var message_sound_load: Loader = try .init(loaders.Sound{
                 .data = .{ .path = message_sound_path },
                 .output = self.message_sound,
-            }, null);
+            });
 
             try sounds.require(&message_sound_load);
 
@@ -166,7 +173,7 @@ fn loadThread(in_self: *GSLoading, load_error: *?[]const u8) void {
             if (options.enable_email) {
                 var email: Loader = try .init(loaders.Mail{
                     .folder = mail_path,
-                }, null);
+                });
 
                 try email.require(&settings);
                 try loader.require(&email);
@@ -195,9 +202,6 @@ pub fn setup(self: *GSLoading) !void {
         self.loading_thread = try std.Thread.spawn(.{}, GSLoading.loadThread, .{ self, &self.load_error });
     }
 
-    // setup some pointers
-    pseudo.win.shader = self.shader;
-
     windows.email.notif = .atlas("icons", .{
         .source = .{ .x = 0.0 / 8.0, .y = 1.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
         .size = .{},
@@ -209,7 +213,7 @@ pub fn deinit(self: *GSLoading) void {
         thread.join();
 
     self.loading_thread = null;
-    self.load_sprite.data.size.x = 0;
+    self.load_sprite.data.size.w = 0;
 }
 
 pub fn update(self: *GSLoading, dt: f32) !void {
@@ -226,23 +230,25 @@ pub fn update(self: *GSLoading, dt: f32) !void {
     try self.login_sound.play();
 }
 
-pub fn draw(self: *GSLoading, size: Vec2) !void {
-    const logo_offset = size.sub(self.logo_sprite.data.size).div(2);
+pub fn draw(self: *GSLoading, size: Size) !void {
+    const logo_offset = size.toVec2().sub(self.logo_sprite.data.size.toVec2()).div(2);
 
     const fade_time = LOAD_WAIT * 0.75;
     const round_fade: f32 = @round(std.math.clamp(self.wait / fade_time, 0, 1) * FADE_STEPS);
     const fade: f32 = round_fade / FADE_STEPS;
 
+    const shader = ShaderManager.get("base").?;
+
     // draw the logo
     self.logo_sprite.data.color.a = fade;
-    try SpriteBatch.global.draw(Sprite, &self.logo_sprite, self.shader, .{ .x = logo_offset.x, .y = logo_offset.y });
+    try SpriteBatch.global.draw(Sprite, &self.logo_sprite, shader, .{ .x = logo_offset.x, .y = logo_offset.y });
 
     // progress bar
     self.load_sprite.data.color.a = fade;
-    self.load_sprite.data.size.x = (self.load_progress * 320 * 0.5 + self.load_sprite.data.size.x * 0.5);
-    self.load_sprite.data.source.w = self.load_sprite.data.size.x / self.load_sprite.data.size.y;
-    try SpriteBatch.global.draw(Sprite, &self.load_sprite, self.shader, .{ .x = logo_offset.x, .y = logo_offset.y + 100 });
+    self.load_sprite.data.size.w = (self.load_progress * 320 * 0.5 + self.load_sprite.data.size.w * 0.5);
+    self.load_sprite.data.source.w = self.load_sprite.data.size.w / self.load_sprite.data.size.h;
+    try SpriteBatch.global.draw(Sprite, &self.load_sprite, shader, .{ .x = logo_offset.x, .y = logo_offset.y + 100 });
 
-    if (self.load_sprite.data.size.x > 319)
+    if (self.load_sprite.data.size.w > 319)
         self.load_done.store(true, .release);
 }

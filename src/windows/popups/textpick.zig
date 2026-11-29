@@ -15,6 +15,7 @@ const Rect = math.Rect;
 const Vec2 = math.Vec2;
 const Color = math.Color;
 
+const ShaderManager = util.ShaderManager;
 const SpriteBatch = util.SpriteBatch;
 const Shader = util.Shader;
 const Font = util.Font;
@@ -40,16 +41,15 @@ pub const PopupTextPick = struct {
     prompt: []const u8,
     data: *anyopaque,
 
-    pub fn draw(self: *Self, shader: *Shader, bnds: Rect, font: *Font) !void {
+    pub fn draw(self: *Self, bnds: Rect, font: *Font) !void {
         try font.draw(.{
-            .shader = shader,
             .pos = bnds.location(),
             .text = self.prompt,
         });
 
         const maxlen: usize = @intFromFloat((bnds.w - 60) / font.sizeText(.{
             .text = "A",
-        }).x);
+        }).w);
 
         const text = if (self.text.items.len > maxlen)
             try std.mem.concat(allocator, u8, &.{ strings.DOTS, self.text.items[self.text.items.len - maxlen + 1 ..] })
@@ -59,19 +59,18 @@ pub const PopupTextPick = struct {
 
         const text_background: Sprite = .atlas("ui", .{
             .source = .{ .x = 2.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .x = bnds.w - 60, .y = 32 },
+            .size = .{ .w = bnds.w - 60, .h = 32 },
         });
 
         const text_foreground: Sprite = .atlas("ui", .{
             .source = .{ .x = 3.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .x = bnds.w - 64, .y = 28 },
+            .size = .{ .w = bnds.w - 64, .h = 28 },
         });
 
-        try SpriteBatch.global.draw(Sprite, &text_background, Popup.Data.popup_shader, .{ .x = bnds.x + 28, .y = bnds.y + font.size * 2 - 4 });
-        try SpriteBatch.global.draw(Sprite, &text_foreground, Popup.Data.popup_shader, .{ .x = bnds.x + 30, .y = bnds.y + font.size * 2 - 2 });
+        try SpriteBatch.global.draw(Sprite, &text_background, ShaderManager.get("base").?, .{ .x = bnds.x + 28, .y = bnds.y + font.size * 2 - 4 });
+        try SpriteBatch.global.draw(Sprite, &text_foreground, ShaderManager.get("base").?, .{ .x = bnds.x + 30, .y = bnds.y + font.size * 2 - 2 });
 
         try font.draw(.{
-            .shader = shader,
             .pos = bnds.location().add(.{ .x = 30, .y = font.size * 2 }),
             .text = text,
             .wrap = bnds.w - 60,
@@ -80,7 +79,6 @@ pub const PopupTextPick = struct {
 
         if (self.err) |err|
             try font.draw(.{
-                .shader = shader,
                 .pos = bnds.location().add(.{ .x = 0, .y = font.size * 4 }),
                 .text = err,
                 .wrap = bnds.w - 60,

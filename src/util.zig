@@ -10,11 +10,13 @@ pub var env: *const std.process.Environ = if (builtin.is_test)
     &.empty
 else
     undefined;
-    
+
 pub const allocator = if (builtin.is_test)
     std.testing.allocator
 else
     Allocator.allocator;
+
+pub const ResourceManager = @import("util/ResourceManager.zig").ResourceManager;
 
 pub const graphics = @import("util/graphics.zig");
 pub const storage = @import("util/storage.zig");
@@ -24,7 +26,8 @@ pub const audio = @import("util/audio.zig");
 pub const http = @import("util/http.zig");
 pub const meta = @import("util/meta.zig");
 pub const log = @import("util/log.zig").log;
-pub const TextureManager = @import("util/TextureManager.zig");
+pub const TextureManager = ResourceManager(Texture);
+pub const ShaderManager = ResourceManager(Shader);
 pub const SpriteBatch = @import("util/SpriteBatch.zig");
 pub const DiskSorter = @import("util/DiskSorter.zig");
 pub const Allocator = @import("util/Allocator.zig");
@@ -36,7 +39,6 @@ pub const Rope = @import("util/RopeOld.zig");
 pub const Font = @import("util/Font.zig");
 pub const Url = @import("util/Url.zig");
 pub const Eln = @import("util/Eln.zig");
-
 
 pub inline fn deinitAllocator() void {
     if (!builtin.link_libc or !Allocator.useclib) {

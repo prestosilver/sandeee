@@ -26,7 +26,7 @@ pub const HELP = "edit [:help] [file]";
 pub fn edit(self: *Shell, params: *Shell.Params) !Shell.Result {
     const window: Window = .atlas("win", .{
         .source = Rect{ .w = 1, .h = 1 },
-        .contents = try windows.editor.init(Shell.shader),
+        .contents = try windows.editor.init(),
         .active = true,
     });
 

@@ -2,6 +2,7 @@ const math = @import("../math.zig");
 
 const Vec3 = math.Vec3;
 const Vec2 = math.Vec2;
+const Size = math.Size;
 
 pub const Rect = @This();
 
@@ -58,8 +59,8 @@ pub fn offset(self: Rect, add_offset: Vec2) Rect {
     };
 }
 
-pub fn size(self: Rect) Vec2 {
-    return .{ .x = self.w, .y = self.h };
+pub fn size(self: Rect) Size {
+    return .{ .w = self.w, .h = self.h };
 }
 
 pub fn round(self: Rect) Rect {

@@ -13,11 +13,13 @@ const util = @import("../util.zig");
 const math = @import("../math.zig");
 
 const Color = math.Color;
+const Size = math.Size;
 const Vec2 = math.Vec2;
 const Vec3 = math.Vec3;
 const Rect = math.Rect;
 
 const TextureManager = util.TextureManager;
+const ShaderManager = util.ShaderManager;
 const SpriteBatch = util.SpriteBatch;
 const VertArray = util.VertArray;
 const Texture = util.Texture;
@@ -69,9 +71,6 @@ open_window: Vec2 = .{},
 
 wallpaper: *Wall,
 bar: Bar,
-shader: *Shader,
-font_shader: *Shader,
-clear_shader: *Shader,
 face: *Font,
 bar_logo_sprite: Sprite,
 cursor: Cursor,
@@ -134,8 +133,8 @@ fn spawnWindow(event: window_events.EventWindowCreate) !void {
     try global_self.windows.append(window);
 
     if (event.center) {
-        target.x = (graphics.Context.instance.size.x - event.window.data.pos.w) / 2;
-        target.y = (graphics.Context.instance.size.y - event.window.data.pos.h) / 2;
+        target.x = (graphics.Context.instance.size.w - event.window.data.pos.w) / 2;
+        target.y = (graphics.Context.instance.size.h - event.window.data.pos.h) / 2;
     }
 
     window.data.pos.x = target.x;
@@ -190,7 +189,7 @@ pub fn settingSet(event: system_events.EventSettingSet) !void {
 
         graphics.Context.instance.color = global_self.color;
     } else if (std.mem.eql(u8, event.setting, "wallpaper_path")) {
-        const texture = TextureManager.instance.get("wall") orelse return;
+        const texture = TextureManager.get("wall") orelse return;
         texture.loadFile(event.value) catch return;
     }
 }
@@ -198,34 +197,29 @@ pub fn settingSet(event: system_events.EventSettingSet) !void {
 pub fn setup(self: *GSWindowed) !void {
     self.init = true;
 
-    Popup.Data.popup_shader = self.shader;
-
     graphics.Context.instance.color = self.color;
 
     global_self = self;
 
     Window.Data.WindowContents.scroll_sp[0] = .atlas("ui", .{
         .source = .{ .w = 2.0 / 8.0, .h = 2.0 / 8.0 },
-        .size = .{ .x = 20, .y = 20 },
+        .size = .{ .w = 20, .h = 20 },
     });
 
     Window.Data.WindowContents.scroll_sp[1] = .atlas("ui", .{
         .source = .{ .y = 2.0 / 8.0, .w = 2.0 / 8.0, .h = 1.0 / 8.0 },
-        .size = .{ .x = 20, .y = 64 },
+        .size = .{ .w = 20, .h = 64 },
     });
 
     Window.Data.WindowContents.scroll_sp[2] = .atlas("ui", .{
         .source = .{ .y = 6.0 / 8.0, .w = 2.0 / 8.0, .h = 2.0 / 8.0 },
-        .size = .{ .x = 20, .y = 20 },
+        .size = .{ .w = 20, .h = 20 },
     });
 
     Window.Data.WindowContents.scroll_sp[3] = .atlas("ui", .{
         .source = .{ .y = 3.0 / 8.0, .w = 2.0 / 8.0, .h = 3.0 / 8.0 },
-        .size = .{ .x = 20, .y = 30 },
+        .size = .{ .w = 20, .h = 30 },
     });
-
-    Window.Data.WindowContents.shader = self.shader;
-    Shell.shader = self.shader;
 
     events.EventManager.event_popup_create.attach(spawnPopup);
     events.EventManager.event_popup_close.attach(closePopup);
@@ -238,7 +232,7 @@ pub fn setup(self: *GSWindowed) !void {
         const window: Window = .atlas("win", .{
             .source = Rect{ .w = 1, .h = 1 },
             .pos = .{ .w = 600, .h = 350 },
-            .contents = try windows_mod.welcome.init(self.shader),
+            .contents = try windows_mod.welcome.init(),
             .active = true,
         });
 
@@ -307,9 +301,9 @@ pub fn refresh(self: *GSWindowed) !void {
     }
 }
 
-pub fn draw(self: *GSWindowed, size: Vec2) !void {
-    if (self.open_window.x > size.x - 500) self.open_window.x = 100;
-    if (self.open_window.y > size.y - 400) self.open_window.y = 100;
+pub fn draw(self: *GSWindowed, size: Size) !void {
+    if (self.open_window.x > size.w - 500) self.open_window.x = 100;
+    if (self.open_window.y > size.h - 400) self.open_window.y = 100;
 
     // setup vm data for update
     if (self.shell.vm != null) {
@@ -319,10 +313,12 @@ pub fn draw(self: *GSWindowed, size: Vec2) !void {
         }
     }
 
+    const shader = ShaderManager.get("base").?;
+
     // draw wallpaper
-    try SpriteBatch.global.draw(Wall, self.wallpaper, self.shader, .{});
-    try SpriteBatch.global.draw(Desk, &self.desk, self.shader, .{});
-    try self.desk.data.addText(self.font_shader, self.face);
+    try SpriteBatch.global.draw(Wall, self.wallpaper, shader, .{});
+    try SpriteBatch.global.draw(Desk, &self.desk, shader, .{});
+    try self.desk.data.addText(self.face);
     try self.desk.data.updateVm();
 
     for (self.windows.items) |window| {
@@ -330,16 +326,16 @@ pub fn draw(self: *GSWindowed, size: Vec2) !void {
         window.data.update();
 
         // draw the window border
-        try SpriteBatch.global.draw(Window, window, self.shader, .{});
+        try SpriteBatch.global.draw(Window, window, shader, .{});
 
         // draw the windows name
-        try window.data.drawName(self.font_shader, self.face);
+        try window.data.drawName(self.face);
 
         // update scisor region
         SpriteBatch.global.scissor = window.data.scissor();
 
         // draw the window contents
-        try window.data.drawContents(self.font_shader, self.face);
+        try window.data.drawContents(self.face);
 
         // reset scisor jic
         SpriteBatch.global.scissor = null;
@@ -347,31 +343,31 @@ pub fn draw(self: *GSWindowed, size: Vec2) !void {
 
     // draw popups
     for (self.popups.items) |popup| {
-        try SpriteBatch.global.draw(Popup, popup, self.shader, .{});
+        try SpriteBatch.global.draw(Popup, popup, shader, .{});
 
-        try popup.data.drawName(self.font_shader, self.face);
+        try popup.data.drawName(self.face);
 
         // update scisor region
         SpriteBatch.global.scissor = popup.data.scissor();
 
-        try popup.data.drawContents(self.font_shader, self.face);
+        try popup.data.drawContents(self.face);
 
         // reset scisor jic
         SpriteBatch.global.scissor = null;
     }
 
     // draw bar
-    try SpriteBatch.global.draw(Bar, &self.bar, self.shader, .{});
-    try self.bar.data.drawName(self.font_shader, self.shader, &self.bar_logo_sprite, self.face, &self.windows);
+    try SpriteBatch.global.draw(Bar, &self.bar, shader, .{});
+    try self.bar.data.drawName(&self.bar_logo_sprite, self.face, &self.windows);
 
     // draw notifications
     for (self.notifs.items, 0..) |notif, idx| {
-        try SpriteBatch.global.draw(Notification, notif, self.shader, .{ .x = @floatFromInt(idx) });
-        try notif.data.drawContents(self.shader, self.face, self.font_shader, idx);
+        try SpriteBatch.global.draw(Notification, notif, shader, .{ .x = @floatFromInt(idx) });
+        try notif.data.drawContents(self.face, idx);
     }
 
     // draw cursor
-    try SpriteBatch.global.draw(Cursor, &self.cursor, self.shader, .{});
+    try SpriteBatch.global.draw(Cursor, &self.cursor, shader, .{});
 
     // vm manager
     try Vm.Manager.instance.update();
@@ -476,8 +472,8 @@ pub fn update(self: *GSWindowed, dt: f32) !void {
     const screen_bounds = Rect{
         .x = 0,
         .y = 0,
-        .w = graphics.Context.instance.size.x,
-        .h = graphics.Context.instance.size.y,
+        .w = graphics.Context.instance.size.w,
+        .h = graphics.Context.instance.size.h,
     };
 
     for (self.windows.items) |window| {
@@ -519,7 +515,7 @@ pub fn keypress(self: *GSWindowed, key: c_int, mods: c_int, down: bool) !void {
         const window: Window = .atlas("win", .{
             .source = .{ .w = 1, .h = 1 },
             .pos = .{ .w = 400, .h = 500 },
-            .contents = try windows_mod.tasks.init(self.shader),
+            .contents = try windows_mod.tasks.init(),
             .active = true,
         });
 
@@ -665,7 +661,7 @@ pub fn mousepress(self: *GSWindowed, btn: c_int, kind: ClickKind) !void {
         .down => {
             switch (btn) {
                 0 => {
-                    if (try self.bar.data.doClick(&self.windows, self.shader, self.mousepos)) return;
+                    if (try self.bar.data.doClick(&self.windows, self.mousepos)) return;
 
                     if (new_top) |top| {
                         var swap = self.windows.orderedRemove(@as(usize, @intCast(top)));
@@ -752,14 +748,14 @@ pub fn mousepress(self: *GSWindowed, btn: c_int, kind: ClickKind) !void {
     for (self.windows.items) |window| {
         if (!window.data.active) continue;
 
-        try self.desk.data.click(self.shader, null, btn, kind);
+        try self.desk.data.click(null, btn, kind);
 
         try window.data.click(self.mousepos, btn, kind);
         clicked = true;
     }
 
     if (!clicked)
-        try self.desk.data.click(self.shader, self.mousepos, btn, kind);
+        try self.desk.data.click(self.mousepos, btn, kind);
 }
 
 pub fn mousemove(self: *GSWindowed, pos: Vec2) !void {
