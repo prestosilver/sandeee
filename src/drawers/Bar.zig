@@ -67,7 +67,7 @@ pub const BarData = struct {
         defer allocator.free(clock_text);
 
         const clock_size = font.sizeText(.{ .text = clock_text });
-        const clock_pos = Vec2{ .x = self.screendims.h - clock_size.w - 10, .y = pos.y };
+        const clock_pos = Vec2{ .x = self.screendims.w - clock_size.w - 10, .y = pos.y };
 
         try font.draw(.{
             .text = clock_text,
