@@ -1,5 +1,5 @@
 const std = @import("std");
-const glfw = @import("glfw");
+const wio = @import("wio");
 
 const windows = @import("../windows.zig");
 const drawers = @import("../drawers.zig");
@@ -177,14 +177,14 @@ const SettingsData = struct {
         self.mousepos = .{ .x = x, .y = y };
     }
 
-    pub fn click(self: *Self, _: Size, mousepos: Vec2, btn: i32, kind: events.input.ClickKind) !void {
+    pub fn click(self: *Self, _: Size, mousepos: Vec2, btn: wio.MouseButton, kind: events.input.ClickKind) !void {
         if (self.focused_pane) |focused| {
             if (kind == .single) {
                 if (self.hover_idx) |hover_idx| {
                     const item = settings.SETTINGS[focused].entries[hover_idx];
                     switch (item.kind) {
                         .string, .dropdown, .slider => {
-                            if (btn == 0) {
+                            if (btn == .left) {
                                 self.value = config.SettingManager.instance.get(item.key) orelse "";
                                 const adds = try allocator.create(popups.textpick.PopupTextPick);
                                 adds.* = .{
@@ -207,7 +207,7 @@ const SettingsData = struct {
                             }
                         },
                         .file => {
-                            if (btn == 0) {
+                            if (btn == .left) {
                                 self.value = config.SettingManager.instance.get(item.key) orelse "";
                                 const adds = try allocator.create(popups.filepick.PopupFilePick);
                                 adds.* = .{
@@ -229,7 +229,7 @@ const SettingsData = struct {
                             }
                         },
                         .folder => {
-                            if (btn == 0) {
+                            if (btn == .left) {
                                 self.value = config.SettingManager.instance.get(item.key) orelse "";
                                 const adds = try allocator.create(popups.folderpick.PopupFolderPick);
                                 adds.* = .{
@@ -255,27 +255,25 @@ const SettingsData = struct {
             }
             if (mousepos.y < 40) {
                 if (mousepos.x < 40) {
-                    if (btn == 0)
+                    if (btn == .left)
                         self.focused_pane = null;
                 }
 
                 return;
             }
-        } else {
-            if (btn == 0 and kind == .single) {
-                self.selected = self.hover_idx;
-            } else if (btn == 0 and kind == .double) {
-                if (self.hover_idx) |hover_idx|
-                    self.focused_pane = hover_idx;
-                self.selected = null;
-            }
+        } else if (btn == .left and kind == .single) {
+            self.selected = self.hover_idx;
+        } else if (btn == .left and kind == .double) {
+            if (self.hover_idx) |hover_idx|
+                self.focused_pane = hover_idx;
+            self.selected = null;
         }
     }
 
-    pub fn key(self: *Self, keycode: i32, _: i32, down: bool) void {
+    pub fn key(self: *Self, keycode: wio.Key, _: wio.Modifiers, down: bool) void {
         if (!down) return;
         switch (keycode) {
-            glfw.KeyBackspace => {
+            .backspace => {
                 self.focused_pane = null;
             },
             else => {},

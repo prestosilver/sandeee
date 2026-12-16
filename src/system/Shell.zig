@@ -1,5 +1,5 @@
 const std = @import("std");
-const glfw = @import("glfw");
+const wio = @import("wio");
 const builtin = @import("builtin");
 const options = @import("options");
 
@@ -368,7 +368,7 @@ pub const window_commands = .{
                     const cmd_self: *windows.cmd.CMDData = @ptrCast(@alignCast(window.data.contents.ptr));
                     @memcpy(cmd_self.input_buffer[0..command.len], command);
                     cmd_self.input_len = @intCast(command.len);
-                    try cmd_self.key(glfw.KeyEnter, 0, true);
+                    try cmd_self.key(.enter, .{}, true);
                 }
                 try events.EventManager.event_window_create.send(.{ .window = window });
                 return .{};

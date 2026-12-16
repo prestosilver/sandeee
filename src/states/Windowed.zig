@@ -1,5 +1,5 @@
 const std = @import("std");
-const glfw = @import("glfw");
+const wio = @import("wio");
 
 const options = @import("options");
 
@@ -497,7 +497,7 @@ pub fn update(self: *GSWindowed, dt: f32) !void {
     }
 }
 
-pub fn keypress(self: *GSWindowed, key: c_int, mods: c_int, down: bool) !void {
+pub fn keypress(self: *GSWindowed, key: wio.Key, mods: wio.Modifiers, down: bool) !void {
     if (self.bar.data.btn_active and !down) {
         self.bar.data.btn_active = false;
 
@@ -511,7 +511,7 @@ pub fn keypress(self: *GSWindowed, key: c_int, mods: c_int, down: bool) !void {
         return;
     }
 
-    if (key == glfw.KeyP and mods == (glfw.ModifierControl | glfw.ModifierShift) and down) {
+    if (key == .p and mods.control and mods.shift and down) {
         const window: Window = .atlas("win", .{
             .source = .{ .w = 1, .h = 1 },
             .pos = .{ .w = 400, .h = 500 },
@@ -531,7 +531,7 @@ pub fn keypress(self: *GSWindowed, key: c_int, mods: c_int, down: bool) !void {
     }
 }
 
-pub fn keychar(self: *GSWindowed, code: []const u8, mods: c_int) !void {
+pub fn keychar(self: *GSWindowed, code: []const u8, mods: wio.Modifiers) !void {
     if (self.bar.data.btn_active) return;
 
     if (self.popups.items.len != 0) {
@@ -548,7 +548,7 @@ pub fn keychar(self: *GSWindowed, code: []const u8, mods: c_int) !void {
     }
 }
 
-pub fn mousepress(self: *GSWindowed, btn: c_int, kind: ClickKind) !void {
+pub fn mousepress(self: *GSWindowed, btn: wio.MouseButton, kind: ClickKind) !void {
     // TODO: This function feels hacky, clean it up
     //       maybe to a state machine structure or something
     //       idk i'll research
@@ -660,7 +660,7 @@ pub fn mousepress(self: *GSWindowed, btn: c_int, kind: ClickKind) !void {
         },
         .down => {
             switch (btn) {
-                0 => {
+                .left => {
                     if (try self.bar.data.doClick(&self.windows, self.mousepos)) return;
 
                     if (new_top) |top| {
@@ -759,6 +759,7 @@ pub fn mousepress(self: *GSWindowed, btn: c_int, kind: ClickKind) !void {
 }
 
 pub fn mousemove(self: *GSWindowed, pos: Vec2) !void {
+    self.cursor.data.pos = pos;
     self.mousepos = pos;
 
     if (self.dragging_popup) |dragging| {

@@ -1,4 +1,5 @@
 const std = @import("std");
+const wio = @import("wio");
 
 const drawers = @import("../drawers.zig");
 const windows = @import("../windows.zig");
@@ -75,13 +76,13 @@ pub const DeskData = struct {
         return name[idx + 1] != '_';
     }
 
-    pub fn click(self: *DeskData, pos: ?Vec2, btn: c_int, kind: events.input.ClickKind) !void {
+    pub fn click(self: *DeskData, pos: ?Vec2, btn: wio.MouseButton, kind: events.input.ClickKind) !void {
         if (pos == null) {
             self.sel = null;
             return;
         }
 
-        if (btn != 0) return;
+        if (btn != .left) return;
 
         var position = Vec2{};
         var idx: usize = 0;

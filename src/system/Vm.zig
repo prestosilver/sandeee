@@ -101,7 +101,7 @@ code: ?[]const Operation = null,
 stopped: bool = false,
 errored: bool = false,
 yield: bool = false,
-yield_timer: u64 = 0,
+yield_timer: std.Io.Duration = .zero,
 misc_data: std.StringHashMap([]const u8),
 input: std.array_list.Managed(u8),
 last_exec: usize = 0,
@@ -992,7 +992,7 @@ pub fn runAll(self: *Vm) !void {
     while (!try self.runStep()) {}
 }
 
-pub fn runTime(self: *Vm, ns: u64, comptime _: bool) !bool {
+pub fn runTime(self: *Vm, time: std.Io.Duration, comptime _: bool) !bool {
     if (self.code == null) return error.InvalidASM;
 
     if (self.code.?.len == 0) {
@@ -1001,9 +1001,9 @@ pub fn runTime(self: *Vm, ns: u64, comptime _: bool) !bool {
     }
 
     if (self.yield_data) |yield_data| {
-        self.yield_timer += ns;
-        if (self.yield_timer > 500_000_000) {
-            self.yield_timer -= 500_000_000;
+        self.yield_timer = .fromMicroseconds(self.yield_timer.toMicroseconds() + time.toMicroseconds());
+        if (self.yield_timer.toMilliseconds() > 500) {
+            self.yield_timer = .fromMicroseconds(self.yield_timer.toMicroseconds() - 500 * std.time.us_per_ms);
             if (try yield_data.check(yield_data.data, self)) {
                 yield_data.deinit(yield_data.data, self);
 
@@ -1012,13 +1012,14 @@ pub fn runTime(self: *Vm, ns: u64, comptime _: bool) !bool {
         } else return self.done();
     }
 
-    const start = std.Io.Clock.now(.awake, util.io);
+    const start = std.Io.Clock.awake.now(util.io);
+    const target = start.addDuration(time);
 
     var exec: usize = 0;
 
     while (!self.done() and !self.yield) {
-        const end = std.Io.Clock.now(.awake, util.io);
-        if (start.durationTo(end).toNanoseconds() >= ns)
+        const current = std.Io.Clock.awake.now(util.io);
+        if (current.compare(.gte, target))
             break;
 
         if (try self.runStep()) {

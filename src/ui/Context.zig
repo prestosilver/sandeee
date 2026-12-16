@@ -1,5 +1,5 @@
 const std = @import("std");
-const glfw = @import("glfw");
+const wio = @import("wio");
 
 const sandeee_data = @import("../data.zig");
 const drawers = @import("../drawers.zig");
@@ -74,12 +74,12 @@ pub const Event = struct {
         mouse: struct {
             pos: Vec2 = undefined,
             pos_rel: Vec2 = undefined,
-            button: i32 = undefined,
+            button: wio.MouseButton = undefined,
             wheel: Vec2 = undefined,
         },
         key: struct {
-            key: i32 = undefined,
-            mods: i32 = undefined,
+            key: wio.Key = undefined,
+            mods: wio.Modifiers = undefined,
             repeat: bool = undefined,
         },
         text: struct {
@@ -409,7 +409,7 @@ pub fn resize(self: *Context, size: IVec2) void {
     _ = self.dispatch(self.root.?, &event);
 }
 
-pub fn mouseClick(self: *Context, kind: events.input.ClickKind, button: i32) void {
+pub fn mouseClick(self: *Context, kind: events.input.ClickKind, button: wio.MouseButton) void {
     const root = self.root orelse return;
 
     const target = if (self.mouse_captured) |captured|
@@ -420,13 +420,13 @@ pub fn mouseClick(self: *Context, kind: events.input.ClickKind, button: i32) voi
     if (kind == .down) {
         self.setFocus(target);
 
-        if (button == 0) {
+        if (button == .left) {
             self.mouse_captured = target;
             if (target) |captured|
                 captured.flags.pressed = true;
         }
     } else if (kind == .up) {
-        if (button == 0) {
+        if (button == .left) {
             if (self.mouse_captured) |captured|
                 captured.flags.pressed = false;
             self.mouse_captured = null;
@@ -452,13 +452,13 @@ pub fn mouseClick(self: *Context, kind: events.input.ClickKind, button: i32) voi
     }
 }
 
-pub fn globalBinds(self: *Context, key: i32, mods: i32, down: bool) void {
+pub fn globalBinds(self: *Context, key: wio.Key, mods: wio.Modifiers, down: bool) void {
     if (down) {
         switch (key) {
-            glfw.KeyTab => {
-                self.focus(if ((mods & glfw.ModifierShift) == 0) .next else .prev);
+            .tab => {
+                self.focus(if (!mods.shift) .next else .prev);
             },
-            glfw.KeyEscape => {
+            .escape => {
                 self.setFocus(null);
             },
             else => {},
@@ -466,7 +466,7 @@ pub fn globalBinds(self: *Context, key: i32, mods: i32, down: bool) void {
     }
 }
 
-pub fn keyEvent(self: *Context, key: i32, mods: i32, down: bool) void {
+pub fn keyEvent(self: *Context, key: wio.Key, mods: wio.Modifiers, down: bool) void {
     const target = self.focused orelse self.root orelse return;
     var event: Event = .{
         .kind = if (down) .key_down else .key_up,

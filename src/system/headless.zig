@@ -163,7 +163,7 @@ pub fn main(cmd: []const u8, comptime exit_fail: bool, logging: ?*std.Io.File.Wr
     var got_input = false;
 
     while (!done) {
-        Vm.Manager.last_frame_time = 0.1;
+        Vm.Manager.last_frame_time = .fromMilliseconds(100);
 
         if (main_shell.vm != null) {
             try Vm.Manager.instance.update();

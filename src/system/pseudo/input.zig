@@ -76,7 +76,8 @@ pub const win = struct {
                 const result = try allocator.alloc(u8, self.input.items.len * 2);
                 for (self.input.items, 0..) |in, index| {
                     result[index * 2] = std.mem.toBytes(in)[0];
-                    result[index * 2 + 1] = std.mem.toBytes(in)[1];
+                    result[index * 2 + 1] = 0;
+                    // result[index * 2 + 1] = std.mem.toBytes(in)[1];
                 }
                 return result;
             }
@@ -97,7 +98,7 @@ pub const mouse = struct {
             if (VmWindow.VMData.used_ids[aid[0]]) |self| {
                 result[0] = 255;
                 if (self.mousebtn) |mousebtn| {
-                    result[0] = @as(u8, @intCast(mousebtn));
+                    result[0] = @as(u8, @intCast(@backingInt(mousebtn)));
                 }
                 if (self.mousepos.y > 0 and self.mousepos.y < 20000)
                     std.mem.writeInt(u16, result[3..5], @as(u16, @intFromFloat(self.mousepos.y)), .big);

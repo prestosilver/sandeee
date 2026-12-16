@@ -1,7 +1,6 @@
 // TODO: split to timing manager
 
 const std = @import("std");
-const glfw = @import("glfw");
 const builtin = @import("builtin");
 
 const system = @import("../../system.zig");
@@ -19,10 +18,10 @@ pub var vm_time: f64 = 0.9;
 pub var instance: Self = .{};
 
 // fps tracking
-pub var last_frame_time: f64 = 0;
-pub var last_vm_time: f64 = 0;
-pub var last_update_time: f64 = 0;
-pub var last_render_time: f64 = 0;
+pub var last_frame_time: std.Io.Duration = .zero;
+pub var last_vm_time: std.Io.Duration = .zero;
+pub var last_update_time: std.Io.Duration = .zero;
+pub var last_render_time: std.Io.Duration = .zero;
 
 pub const Handle = enum(u32) {
     _,
@@ -190,14 +189,14 @@ pub fn destroy(self: *Self, handle: Handle) void {
     }
 }
 
-pub fn updateVmThread(vm_instance: *Vm, frame_end: u64) !void {
-    const time: u64 = @intCast(std.Io.Clock.real.now(util.io).toMilliseconds());
+pub fn updateVmThread(vm_instance: *Vm, frame_end: std.Io.Timestamp) !void {
+    const time = std.Io.Clock.awake.now(util.io);
 
-    if (frame_end < time) {
+    if (frame_end.compare(.lt, time)) {
         return;
     }
 
-    _ = vm_instance.runTime(frame_end - time, builtin.mode == .debug) catch |err| {
+    _ = vm_instance.runTime(time.durationTo(frame_end), builtin.mode == .debug) catch |err| {
         vm_instance.stopped = true;
         vm_instance.errored = true;
 
@@ -236,15 +235,15 @@ pub fn runGc(self: *Self) !void {
 }
 
 pub fn update(self: *Self) !void {
-    const frame_start: f64 = if (builtin.is_test)
-        0.0
+    const frame_start: std.Io.Timestamp = if (builtin.is_test)
+        .zero
     else
-        glfw.getTime();
+        std.Io.Clock.awake.now(util.io);
 
-    const frame_end: u64 = if (builtin.is_test)
-        std.math.maxInt(u64)
+    const frame_end: std.Io.Timestamp = if (builtin.is_test)
+        frame_start.addDuration(.fromSeconds(600)) // 10 minutes
     else
-        @as(u64, @intCast(std.Io.Clock.now(.real, util.io).toNanoseconds())) + @as(u64, @intFromFloat((last_frame_time) * std.time.ns_per_s * vm_time));
+        frame_start.addDuration(.fromNanoseconds(@intFromFloat(@as(f32, @floatFromInt(last_frame_time.toNanoseconds())) * std.time.ns_per_s * vm_time)));
 
     var iter = self.vms.iterator();
 
@@ -302,7 +301,7 @@ pub fn update(self: *Self) !void {
     self.threads.clearAndFree();
 
     last_vm_time = if (builtin.is_test)
-        0.0
+        .zero
     else
-        glfw.getTime() - frame_start;
+        frame_start.durationTo(std.Io.Clock.awake.now(util.io));
 }

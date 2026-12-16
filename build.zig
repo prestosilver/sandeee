@@ -166,11 +166,6 @@ pub fn build(b: *std.Build) !void {
     const version_write = b.addInstallFile(version_file, "../VERSION");
     const iversion_write = b.addInstallFile(iversion_file, "../IVERSION");
 
-    const glfw = b.dependency("glfw", .{
-        .target = target,
-        .optimize = optimize,
-    });
-
     const zaudio_dependency = b.dependency("zaudio", .{
         .target = target,
         .optimize = optimize,
@@ -198,17 +193,19 @@ pub fn build(b: *std.Build) !void {
     });
     const flags_host_module = flags_host_dependency.module("flags");
 
-    const glfw_dependency = b.dependency("zglfw", .{
+    const wio_dependency = b.dependency("wio", .{
         .target = target,
         .optimize = optimize,
+        .enable_opengl = true,
     });
-    const glfw_module = glfw_dependency.module("glfw");
+    const wio_module = wio_dependency.module("wio");
 
-    const glfw_host_dependency = b.dependency("zglfw", .{
+    const wio_host_dependency = b.dependency("wio", .{
         .target = b.graph.host,
         .optimize = .debug,
+        .enable_opengl = true,
     });
-    const glfw_host_module = glfw_host_dependency.module("glfw");
+    const wio_host_module = wio_host_dependency.module("wio");
 
     const zgl_dependency = b.dependency("zgl", .{
         .target = target,
@@ -286,7 +283,7 @@ pub fn build(b: *std.Build) !void {
         .imports = &.{
             .{ .name = "zaudio", .module = zaudio_module },
             .{ .name = "options", .module = options_module },
-            .{ .name = "glfw", .module = glfw_module },
+            .{ .name = "wio", .module = wio_module },
             .{ .name = "flags", .module = flags_module },
             .{ .name = "zgl", .module = zgl_module },
             .{ .name = "steam", .module = steam_module },
@@ -295,7 +292,6 @@ pub fn build(b: *std.Build) !void {
     });
 
     exe_module.linkLibrary(zaudio_dependency.artifact("miniaudio"));
-    exe_module.linkLibrary(glfw.artifact("glfw"));
 
     const exe = b.addExecutable(.{
         .name = "SandEEE",
@@ -310,7 +306,7 @@ pub fn build(b: *std.Build) !void {
         .imports = &.{
             .{ .name = "zaudio", .module = zaudio_host_module },
             .{ .name = "options", .module = options_host_module },
-            .{ .name = "glfw", .module = glfw_host_module },
+            .{ .name = "wio", .module = wio_host_module },
             .{ .name = "flags", .module = flags_host_module },
             .{ .name = "zgl", .module = zgl_host_module },
             .{ .name = "steam", .module = steam_host_module },
@@ -1109,16 +1105,6 @@ pub fn build(b: *std.Build) !void {
     const steam_directory_step = b.addWriteFiles();
     const itch_directory_step = b.addWriteFiles();
 
-    const glfw_pub_linux = b.dependency("glfw", .{
-        .target = target,
-        .optimize = .fast,
-    });
-
-    const glfw_pub_windows = b.dependency("glfw", .{
-        .target = b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }),
-        .optimize = .fast,
-    });
-
     const zaudio_pub_linux = b.dependency("zaudio", .{
         .target = target,
         .optimize = .fast,
@@ -1169,7 +1155,7 @@ pub fn build(b: *std.Build) !void {
             .imports = &.{
                 .{ .name = "zaudio", .module = zaudio_module },
                 .{ .name = "options", .module = public_options_module },
-                .{ .name = "glfw", .module = glfw_module },
+                .{ .name = "wio", .module = wio_module },
                 .{ .name = "flags", .module = flags_module },
                 .{ .name = "zgl", .module = zgl_module },
                 .{ .name = "steam", .module = steam_module },
@@ -1178,7 +1164,6 @@ pub fn build(b: *std.Build) !void {
         });
         exe_mod_pub_linux.addLibraryPath(b.path("deps/lib"));
         exe_mod_pub_linux.linkSystemLibrary("steam_api", .{});
-        exe_mod_pub_linux.linkLibrary(glfw_pub_linux.artifact("glfw"));
         exe_mod_pub_linux.linkLibrary(zaudio_pub_linux.artifact("miniaudio"));
         addFileImports(b, exe_mod_pub_linux, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
 
@@ -1198,7 +1183,7 @@ pub fn build(b: *std.Build) !void {
             .imports = &.{
                 .{ .name = "zaudio", .module = zaudio_module },
                 .{ .name = "options", .module = public_options_module },
-                .{ .name = "glfw", .module = glfw_module },
+                .{ .name = "wio", .module = wio_module },
                 .{ .name = "flags", .module = flags_module },
                 .{ .name = "zgl", .module = zgl_module },
                 .{ .name = "steam", .module = steam_module },
@@ -1209,7 +1194,6 @@ pub fn build(b: *std.Build) !void {
         exe_mod_pub_windows.addObjectFile(rc_file);
         exe_mod_pub_windows.addLibraryPath(b.path("deps/dll"));
         exe_mod_pub_windows.linkSystemLibrary("steam_api64", .{});
-        exe_mod_pub_windows.linkLibrary(glfw_pub_windows.artifact("glfw"));
         exe_mod_pub_windows.linkLibrary(zaudio_pub_windows.artifact("miniaudio"));
         addFileImports(b, exe_mod_pub_windows, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
 
@@ -1271,7 +1255,7 @@ pub fn build(b: *std.Build) !void {
             .imports = &.{
                 .{ .name = "zaudio", .module = zaudio_module },
                 .{ .name = "options", .module = public_options_module },
-                .{ .name = "glfw", .module = glfw_module },
+                .{ .name = "wio", .module = wio_module },
                 .{ .name = "flags", .module = flags_module },
                 .{ .name = "zgl", .module = zgl_module },
                 .{ .name = "steam", .module = steam_module },
@@ -1280,7 +1264,6 @@ pub fn build(b: *std.Build) !void {
         });
         exe_mod_pub_linux.addLibraryPath(b.path("deps/lib"));
         exe_mod_pub_linux.linkSystemLibrary("steam_api", .{});
-        exe_mod_pub_linux.linkLibrary(glfw_pub_linux.artifact("glfw"));
         exe_mod_pub_linux.linkLibrary(zaudio_pub_linux.artifact("miniaudio"));
         addFileImports(b, exe_mod_pub_linux, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
 
@@ -1300,7 +1283,7 @@ pub fn build(b: *std.Build) !void {
             .imports = &.{
                 .{ .name = "zaudio", .module = zaudio_module },
                 .{ .name = "options", .module = public_options_module },
-                .{ .name = "glfw", .module = glfw_module },
+                .{ .name = "wio", .module = wio_module },
                 .{ .name = "flags", .module = flags_module },
                 .{ .name = "zgl", .module = zgl_module },
                 .{ .name = "steam", .module = steam_module },
@@ -1311,7 +1294,6 @@ pub fn build(b: *std.Build) !void {
         exe_mod_pub_windows.addObjectFile(rc_file);
         exe_mod_pub_windows.addLibraryPath(b.path("deps/dll"));
         exe_mod_pub_windows.linkSystemLibrary("steam_api64", .{});
-        exe_mod_pub_windows.linkLibrary(glfw_pub_windows.artifact("glfw"));
         exe_mod_pub_windows.linkLibrary(zaudio_pub_windows.artifact("miniaudio"));
         addFileImports(b, exe_mod_pub_windows, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
 
@@ -1371,7 +1353,7 @@ pub fn build(b: *std.Build) !void {
             .imports = &.{
                 .{ .name = "zaudio", .module = zaudio_module },
                 .{ .name = "options", .module = public_options_module },
-                .{ .name = "glfw", .module = glfw_module },
+                .{ .name = "wio", .module = wio_module },
                 .{ .name = "flags", .module = flags_module },
                 .{ .name = "zgl", .module = zgl_module },
                 .{ .name = "steam", .module = steam_module },
@@ -1379,7 +1361,6 @@ pub fn build(b: *std.Build) !void {
             },
         });
         exe_mod_pub_linux.addLibraryPath(b.path("deps/lib"));
-        exe_mod_pub_linux.linkLibrary(glfw_pub_linux.artifact("glfw"));
         exe_mod_pub_linux.linkLibrary(zaudio_pub_linux.artifact("miniaudio"));
         addFileImports(b, exe_mod_pub_linux, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
 
@@ -1399,7 +1380,7 @@ pub fn build(b: *std.Build) !void {
             .imports = &.{
                 .{ .name = "zaudio", .module = zaudio_module },
                 .{ .name = "options", .module = public_options_module },
-                .{ .name = "glfw", .module = glfw_module },
+                .{ .name = "wio", .module = wio_module },
                 .{ .name = "flags", .module = flags_module },
                 .{ .name = "zgl", .module = zgl_module },
                 .{ .name = "steam", .module = steam_module },
@@ -1409,7 +1390,6 @@ pub fn build(b: *std.Build) !void {
         });
         exe_mod_pub_windows.addObjectFile(rc_file);
         exe_mod_pub_windows.addLibraryPath(b.path("deps/dll"));
-        exe_mod_pub_windows.linkLibrary(glfw_pub_windows.artifact("glfw"));
         exe_mod_pub_windows.linkLibrary(zaudio_pub_windows.artifact("miniaudio"));
         addFileImports(b, exe_mod_pub_windows, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
 
@@ -1471,7 +1451,7 @@ pub fn build(b: *std.Build) !void {
             .imports = &.{
                 .{ .name = "zaudio", .module = zaudio_module },
                 .{ .name = "options", .module = public_options_module },
-                .{ .name = "glfw", .module = glfw_module },
+                .{ .name = "wio", .module = wio_module },
                 .{ .name = "flags", .module = flags_module },
                 .{ .name = "zgl", .module = zgl_module },
                 .{ .name = "steam", .module = steam_module },
@@ -1479,7 +1459,6 @@ pub fn build(b: *std.Build) !void {
             },
         });
         exe_mod_pub_linux.addLibraryPath(b.path("deps/lib"));
-        exe_mod_pub_linux.linkLibrary(glfw_pub_linux.artifact("glfw"));
         exe_mod_pub_linux.linkLibrary(zaudio_pub_linux.artifact("miniaudio"));
         addFileImports(b, exe_mod_pub_linux, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
 
@@ -1499,7 +1478,7 @@ pub fn build(b: *std.Build) !void {
             .imports = &.{
                 .{ .name = "zaudio", .module = zaudio_module },
                 .{ .name = "options", .module = public_options_module },
-                .{ .name = "glfw", .module = glfw_module },
+                .{ .name = "wio", .module = wio_module },
                 .{ .name = "flags", .module = flags_module },
                 .{ .name = "zgl", .module = zgl_module },
                 .{ .name = "steam", .module = steam_module },
@@ -1509,7 +1488,6 @@ pub fn build(b: *std.Build) !void {
         });
         exe_mod_pub_windows.addObjectFile(rc_file);
         exe_mod_pub_windows.addLibraryPath(b.path("deps/dll"));
-        exe_mod_pub_windows.linkLibrary(glfw_pub_windows.artifact("glfw"));
         exe_mod_pub_windows.linkLibrary(zaudio_pub_windows.artifact("miniaudio"));
         addFileImports(b, exe_mod_pub_windows, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
 

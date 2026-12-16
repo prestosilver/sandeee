@@ -1,5 +1,6 @@
 const std = @import("std");
 const options = @import("options");
+const wio = @import("wio");
 const steam = @import("steam");
 
 const math = @import("../math.zig");
@@ -43,9 +44,9 @@ pub const GameState = struct {
         draw: *const fn (*anyopaque, Size) StateDrawError!void,
         refresh: *const fn (*anyopaque) StateUpdateError!void,
         update: *const fn (*anyopaque, f32) StateUpdateError!void,
-        keypress: *const fn (*anyopaque, c_int, c_int, bool) (events.input.EventKeyDown.Error || events.input.EventKeyUp.Error)!void,
-        keychar: *const fn (*anyopaque, []const u8, i32) events.input.EventKeyChar.Error!void,
-        mousepress: *const fn (*anyopaque, c_int, ClickKind) events.input.EventMouseClick.Error!void,
+        keypress: *const fn (*anyopaque, wio.Key, wio.Modifiers, bool) (events.input.EventKeyDown.Error || events.input.EventKeyUp.Error)!void,
+        keychar: *const fn (*anyopaque, []const u8, wio.Modifiers) events.input.EventKeyChar.Error!void,
+        mousepress: *const fn (*anyopaque, wio.MouseButton, ClickKind) events.input.EventMouseClick.Error!void,
         mousemove: *const fn (*anyopaque, Vec2) events.input.EventMouseMove.Error!void,
         mousescroll: *const fn (*anyopaque, Vec2) events.input.EventMouseScroll.Error!void,
     };
@@ -78,15 +79,15 @@ pub const GameState = struct {
         return state.vtable.update(state.ptr, dt);
     }
 
-    pub fn keypress(state: *Self, key: c_int, mods: c_int, down: bool) !void {
+    pub fn keypress(state: *Self, key: wio.Key, mods: wio.Modifiers, down: bool) !void {
         return state.vtable.keypress(state.ptr, key, mods, down);
     }
 
-    pub fn keychar(state: *Self, char_string: []const u8, mods: c_int) !void {
+    pub fn keychar(state: *Self, char_string: []const u8, mods: wio.Modifiers) !void {
         return state.vtable.keychar(state.ptr, char_string, mods);
     }
 
-    pub fn mousepress(state: *Self, btn: c_int, kind: ClickKind) !void {
+    pub fn mousepress(state: *Self, btn: wio.MouseButton, kind: ClickKind) !void {
         return state.vtable.mousepress(state.ptr, btn, kind);
     }
 
@@ -144,7 +145,7 @@ pub const GameState = struct {
                 }
             }
 
-            fn keypressImpl(pointer: *anyopaque, key: c_int, mods: c_int, down: bool) !void {
+            fn keypressImpl(pointer: *anyopaque, key: wio.Key, mods: wio.Modifiers, down: bool) !void {
                 if (std.meta.hasMethod(child_t, "keypress")) {
                     const self: Ptr = @ptrCast(@alignCast(pointer));
 
@@ -152,7 +153,7 @@ pub const GameState = struct {
                 }
             }
 
-            fn keycharImpl(pointer: *anyopaque, codepoint: []const u8, mods: c_int) !void {
+            fn keycharImpl(pointer: *anyopaque, codepoint: []const u8, mods: wio.Modifiers) !void {
                 if (std.meta.hasMethod(child_t, "keychar")) {
                     const self: Ptr = @ptrCast(@alignCast(pointer));
 
@@ -160,7 +161,7 @@ pub const GameState = struct {
                 }
             }
 
-            fn mousepressImpl(pointer: *anyopaque, btn: c_int, kind: ClickKind) !void {
+            fn mousepressImpl(pointer: *anyopaque, btn: wio.MouseButton, kind: ClickKind) !void {
                 if (std.meta.hasMethod(child_t, "mousepress")) {
                     const self: Ptr = @ptrCast(@alignCast(pointer));
 

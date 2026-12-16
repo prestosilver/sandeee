@@ -1,5 +1,5 @@
 const std = @import("std");
-const glfw = @import("glfw");
+const wio = @import("wio");
 
 const Windows = @import("../windows.zig");
 const drawers = @import("../drawers.zig");
@@ -166,7 +166,7 @@ pub const CMDData = struct {
         return;
     }
 
-    pub fn char(self: *Self, char_string: []const u8, _: i32) !void {
+    pub fn char(self: *Self, char_string: []const u8, _: wio.Modifiers) !void {
         // TODO: better multi char support
         if (std.mem.eql(u8, char_string, "\n")) return;
         if (char_string.len > 1) return;
@@ -186,15 +186,15 @@ pub const CMDData = struct {
         }
     }
 
-    pub fn key(self: *Self, code: i32, mods: i32, down: bool) !void {
+    pub fn key(self: *Self, code: wio.Key, mods: wio.Modifiers, down: bool) !void {
         _ = mods;
         if (!down) return;
         if (self.shell.vm != null) {
             switch (code) {
-                glfw.KeyEnter => {
+                .enter => {
                     try self.shell.appendVMIn('\n');
                 },
-                glfw.KeyBackspace => {
+                .backspace => {
                     try self.shell.appendVMIn('\x08');
                 },
                 else => {},
@@ -206,7 +206,7 @@ pub const CMDData = struct {
         self.bot = true;
 
         switch (code) {
-            glfw.KeyEnter => {
+            .enter => {
                 if (self.shell.vm != null) {
                     try self.shell.appendVMIn('\n');
 
@@ -256,7 +256,7 @@ pub const CMDData = struct {
 
                 try self.processBT();
             },
-            glfw.KeyUp => {
+            .up => {
                 if (self.history_idx > 0) {
                     self.history_idx -= 1;
                     self.input_len = @as(u8, @intCast(self.history.items[self.history_idx].len));
@@ -264,7 +264,7 @@ pub const CMDData = struct {
                     @memcpy(self.input_buffer[0..self.input_len], self.history.items[self.history_idx]);
                 }
             },
-            glfw.KeyDown => {
+            .down => {
                 if (self.history_idx < self.history.items.len) {
                     self.history_idx += 1;
                     if (self.history_idx == self.history.items.len) {
@@ -277,24 +277,24 @@ pub const CMDData = struct {
                     }
                 }
             },
-            glfw.KeyLeft => {
+            .left => {
                 if (self.input_idx != 0) {
                     self.input_idx -= 1;
                 }
             },
-            glfw.KeyRight => {
+            .right => {
                 if (self.input_idx != self.input_len) {
                     self.input_idx += 1;
                 }
             },
-            glfw.KeyBackspace => {
+            .backspace => {
                 if (self.input_idx != 0) {
                     self.input_len -= 1;
                     self.input_idx -= 1;
                     std.mem.copyForwards(u8, self.input_buffer[self.input_idx..255], self.input_buffer[self.input_idx + 1 ..]);
                 }
             },
-            glfw.KeyDelete => {
+            .delete => {
                 if (self.input_idx != self.input_len) {
                     std.mem.copyForwards(u8, self.input_buffer[self.input_idx..255], self.input_buffer[self.input_idx + 1 ..]);
                     self.input_len -= 1;

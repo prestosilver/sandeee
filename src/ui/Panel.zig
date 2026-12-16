@@ -61,8 +61,6 @@ pub fn measure(element: *const Element, avail: Size) Size {
 
         const child_size = child.measure(avail_child);
 
-        log.info("child {any}", .{child_size});
-
         const child_outer: Size = .{
             .w = child_size.w + child.padding.left + child.padding.right +
                 child.margin.left + child.margin.right,
@@ -237,8 +235,6 @@ pub fn arrange(element: *Element, bounds: Rect) void {
             else
                 child.content_size.w = child_bounds_abs.w - child.padding.left - child.padding.right;
         }
-
-        log.info("arrange {any}", .{child_bounds_abs});
 
         child.arrange(child_bounds_abs);
 

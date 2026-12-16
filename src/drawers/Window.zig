@@ -1,5 +1,5 @@
 const std = @import("std");
-const glfw = @import("glfw");
+const wio = @import("wio");
 const steam = @import("steam");
 const options = @import("options");
 
@@ -108,10 +108,10 @@ pub const WindowData = struct {
 
         const Vtable = struct {
             draw: *const fn (*anyopaque, *Rect, *Font, *WindowProps) DrawError!void,
-            click: *const fn (*anyopaque, Size, Vec2, i32, ClickKind) events.input.EventMouseClick.Error!void,
+            click: *const fn (*anyopaque, Size, Vec2, wio.MouseButton, ClickKind) events.input.EventMouseClick.Error!void,
             scroll: *const fn (*anyopaque, f32, f32) events.input.EventMouseScroll.Error!void,
-            key: *const fn (*anyopaque, i32, i32, bool) events.input.EventKeyDown.Error!void,
-            char: *const fn (*anyopaque, []const u8, i32) events.input.EventKeyChar.Error!void,
+            key: *const fn (*anyopaque, wio.Key, wio.Modifiers, bool) events.input.EventKeyDown.Error!void,
+            char: *const fn (*anyopaque, []const u8, wio.Modifiers) events.input.EventKeyChar.Error!void,
             move: *const fn (*anyopaque, f32, f32) events.input.EventMouseMove.Error!void,
 
             moveResize: *const fn (*anyopaque, Rect) MoveError!void,
@@ -159,11 +159,11 @@ pub const WindowData = struct {
             try self.drawScroll(bnds);
         }
 
-        pub fn key(self: *Self, keycode: i32, mods: i32, down: bool) !void {
-            if (keycode == glfw.KeyPageUp) {
+        pub fn key(self: *Self, keycode: wio.Key, mods: wio.Modifiers, down: bool) !void {
+            if (keycode == .page_up) {
                 if (self.props.scroll) |*scroll_data|
                     scroll_data.value -= 1 * scroll_mul();
-            } else if (keycode == glfw.KeyPageDown) {
+            } else if (keycode == .page_down) {
                 if (self.props.scroll) |*scroll_data|
                     scroll_data.value += 1 * scroll_mul();
             } else {
@@ -171,11 +171,11 @@ pub const WindowData = struct {
             }
         }
 
-        pub fn char(self: *Self, codepoint: []const u8, mods: i32) !void {
+        pub fn char(self: *Self, codepoint: []const u8, mods: wio.Modifiers) !void {
             return self.vtable.char(self.ptr, codepoint, mods);
         }
 
-        pub fn click(self: *Self, size: Size, mousepos: Vec2, btn: i32, kind: ClickKind) !void {
+        pub fn click(self: *Self, size: Size, mousepos: Vec2, btn: wio.MouseButton, kind: ClickKind) !void {
             if (kind == .down) {
                 if (self.props.scroll) |*scroll_data| {
                     if (mousepos.x > size.w - 28 and mousepos.x < size.h and mousepos.y > scroll_data.offset_start + 14) {
@@ -264,7 +264,7 @@ pub const WindowData = struct {
                     return @call(.always_inline, ptr_info.pointer.child.deinit, .{self});
                 }
 
-                fn keyImpl(pointer: *anyopaque, keycode: i32, mods: i32, down: bool) !void {
+                fn keyImpl(pointer: *anyopaque, keycode: wio.Key, mods: wio.Modifiers, down: bool) !void {
                     if (std.meta.hasMethod(child_t, "key")) {
                         const self: Ptr = @ptrCast(@alignCast(pointer));
 
@@ -272,7 +272,7 @@ pub const WindowData = struct {
                     }
                 }
 
-                fn charImpl(pointer: *anyopaque, codepoint: []const u8, mods: i32) !void {
+                fn charImpl(pointer: *anyopaque, codepoint: []const u8, mods: wio.Modifiers) !void {
                     if (std.meta.hasMethod(child_t, "char")) {
                         const self: Ptr = @ptrCast(@alignCast(pointer));
 
@@ -280,7 +280,7 @@ pub const WindowData = struct {
                     }
                 }
 
-                fn clickImpl(pointer: *anyopaque, size: Size, pos: Vec2, btn: c_int, click_kind: ClickKind) !void {
+                fn clickImpl(pointer: *anyopaque, size: Size, pos: Vec2, btn: wio.MouseButton, click_kind: ClickKind) !void {
                     if (std.meta.hasMethod(child_t, "click")) {
                         const self: Ptr = @ptrCast(@alignCast(pointer));
 
@@ -529,7 +529,7 @@ pub const WindowData = struct {
         return bnds;
     }
 
-    pub fn click(self: *WindowData, mousepos: Vec2, btn: i32, kind: ClickKind) !void {
+    pub fn click(self: *WindowData, mousepos: Vec2, btn: wio.MouseButton, kind: ClickKind) !void {
         if (self.min) return;
         var bnds = self.pos;
         bnds.x += 4;
@@ -542,7 +542,7 @@ pub const WindowData = struct {
         }
     }
 
-    pub fn key(self: *WindowData, keycode: i32, mods: i32, down: bool) !bool {
+    pub fn key(self: *WindowData, keycode: wio.Key, mods: wio.Modifiers, down: bool) !bool {
         if (self.min) return true;
 
         var bnds = self.pos;
@@ -555,7 +555,7 @@ pub const WindowData = struct {
         return true;
     }
 
-    pub fn char(self: *WindowData, codepoint: []const u8, mods: i32) !void {
+    pub fn char(self: *WindowData, codepoint: []const u8, mods: wio.Modifiers) !void {
         if (self.min) return;
 
         var bnds = self.pos;

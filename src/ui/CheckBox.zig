@@ -120,7 +120,7 @@ pub fn onEvent(element: *Element, event: *Event, _: *anyopaque) bool {
 
     switch (event.kind) {
         .mouse_down => {
-            if (event.data.mouse.button == 0) {
+            if (event.data.mouse.button == .left) {
                 if (!element.flags.enabled) return true;
                 self.checked = !self.checked;
 

@@ -1,7 +1,7 @@
 const builtin = @import("builtin");
 const options = @import("options");
 const std = @import("std");
-const glfw = @import("glfw");
+const wio = @import("wio");
 
 const drawers = @import("../drawers.zig");
 const windows = @import("../windows.zig");
@@ -95,7 +95,6 @@ pub fn draw(self: *GSCrash, size: Size) !void {
     });
 }
 
-pub fn keypress(_: *GSCrash, key: c_int, _: c_int, down: bool) !void {
-    if (down and key == glfw.KeyEscape)
-        glfw.setWindowShouldClose(graphics.Context.instance.window, true);
+pub fn keypress(_: *GSCrash, key: wio.Key, _: wio.Modifiers, down: bool) !void {
+    if (down and key == .escape) {} //TODO: glfw.setWindowShouldClose(graphics.Context.instance.window, true);
 }

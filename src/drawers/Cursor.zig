@@ -1,5 +1,5 @@
 const std = @import("std");
-const glfw = @import("glfw");
+const wio = @import("wio");
 
 const drawers = @import("../drawers.zig");
 const util = @import("../util.zig");
@@ -17,6 +17,7 @@ const graphics = util.graphics;
 pub const CursorData = struct {
     source: Rect,
     size: Vec2 = .{ .x = 32, .y = 32 },
+    pos: Vec2 = .{},
     color: Color = .white,
     total: usize,
     index: usize = 0,
@@ -25,18 +26,12 @@ pub const CursorData = struct {
     pub fn getVerts(self: *const CursorData, pos: Vec3) SpriteBatch.Error!VertArray {
         var result = try VertArray.init(6);
 
-        var xo: f64 = 0;
-        var yo: f64 = 0;
-
-        glfw.getCursorPos(graphics.Context.instance.window, &xo, &yo);
-
+        var x: f32 = self.pos.x;
+        var y: f32 = self.pos.y;
         if (self.index != 0) {
-            xo -= self.size.x / 2;
-            yo -= self.size.y / 2;
+            x -= self.size.x / 2;
+            y -= self.size.y / 2;
         }
-
-        const x = @as(f32, @floatCast(xo));
-        const y = @as(f32, @floatCast(yo));
 
         var source = self.source;
         source.w /= @as(f32, @floatFromInt(self.total));

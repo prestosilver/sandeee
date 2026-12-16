@@ -2,7 +2,7 @@ const std = @import("std");
 const steam = @import("steam");
 const options = @import("options");
 const zgl = @import("zgl");
-const glfw = @import("glfw");
+const wio = @import("wio");
 
 const windows = @import("../windows.zig");
 const drawers = @import("../drawers.zig");
@@ -1030,16 +1030,16 @@ pub const WebData = struct {
         self.scroll_top = true;
     }
 
-    pub fn click(self: *Self, _: Size, pos: Vec2, btn: i32, kind: events.input.ClickKind) !void {
+    pub fn click(self: *Self, _: Size, pos: Vec2, btn: wio.MouseButton, kind: events.input.ClickKind) !void {
         if (pos.y < 40) {
             if ((Rect{ .w = 38, .h = 40 }).contains(pos)) {
-                if (btn == 0 and kind == .single) {
+                if (btn == .left and kind == .single) {
                     try self.back(false);
                 }
             }
 
             if ((Rect{ .x = 38, .w = 38, .h = 40 }).contains(pos)) {
-                if (btn == 0 and kind == .single) {
+                if (btn == .left and kind == .single) {
                     try self.conts_lock.lock(util.io);
                     defer self.conts_lock.unlock(util.io);
 
@@ -1055,22 +1055,22 @@ pub const WebData = struct {
 
             return;
         } else {
-            if (btn == 0 and kind == .single) {
+            if (btn == .left and kind == .single) {
                 try self.followLink();
             }
         }
     }
 
-    pub fn key(self: *Self, keycode: i32, mods: i32, down: bool) !void {
+    pub fn key(self: *Self, keycode: wio.Key, mods: wio.Modifiers, down: bool) !void {
         if (!down) return;
 
         switch (keycode) {
-            glfw.KeyBackspace => {
+            .backspace => {
                 try self.back(true);
                 return;
             },
-            glfw.KeyTab => {
-                if (mods == glfw.ModifierShift) {
+            .tab => {
+                if (mods.shift) {
                     self.highlight_idx -= 1;
                 } else {
                     self.highlight_idx += 1;
@@ -1085,7 +1085,7 @@ pub const WebData = struct {
 
                 return;
             },
-            glfw.KeyEnter => {
+            .enter => {
                 try self.followLink();
             },
             else => {},

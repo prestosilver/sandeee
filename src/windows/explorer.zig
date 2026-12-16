@@ -1,5 +1,5 @@
 const std = @import("std");
-const glfw = @import("glfw");
+const wio = @import("wio");
 
 const windows = @import("../windows.zig");
 const drawers = @import("../drawers.zig");
@@ -233,11 +233,11 @@ pub const ExplorerData = struct {
         });
     }
 
-    pub fn char(self: *Self, char_string: []const u8, _: i32) !void {
+    pub fn char(self: *Self, char_string: []const u8, _: wio.Modifiers) !void {
         self.ui_data.context.textInput(char_string);
     }
 
-    pub fn click(self: *Self, _: Size, mousepos: Vec2, btn: i32, kind: events.input.ClickKind) !void {
+    pub fn click(self: *Self, _: Size, mousepos: Vec2, btn: wio.MouseButton, kind: events.input.ClickKind) !void {
         self.ui_data.context.mouseClick(kind, btn);
 
         if (self.shell.vm != null) return;
@@ -248,15 +248,15 @@ pub const ExplorerData = struct {
         if (mousepos.y < 36) {
             if ((Rect{ .w = 28, .h = 28 }).contains(mousepos) and
                 kind == .single and
-                btn == 0)
+                btn == .left)
             {}
 
             return;
         }
 
-        if (btn == 0 and kind == .single) {
+        if (btn == .left and kind == .single) {
             self.selected = self.hover_idx;
-        } else if (btn == 0 and kind == .double) {
+        } else if (btn == .left and kind == .double) {
             if (self.hover_idx) |hover_idx| {
                 const new_path = shell_root.getFolder(self.icon_data[hover_idx].name) catch null;
                 if (new_path) |path| {
@@ -316,7 +316,7 @@ pub const ExplorerData = struct {
         pub fn no(_: *align(@alignOf(Self)) const anyopaque) !void {}
     };
 
-    pub fn key(self: *Self, keycode: i32, mods: i32, down: bool) !void {
+    pub fn key(self: *Self, keycode: wio.Key, mods: wio.Modifiers, down: bool) !void {
         self.ui_data.context.keyEvent(keycode, mods, down);
 
         if (self.shell.vm != null) return;
@@ -325,7 +325,7 @@ pub const ExplorerData = struct {
         const shell_root = try self.shell.root.resolve();
 
         switch (keycode) {
-            glfw.KeyDelete => {
+            .delete => {
                 if (self.selected != null and (shell_root.getFile(self.icon_data[self.selected.?].name) catch null) != null) {
                     const adds = try allocator.create(popups.confirm.PopupConfirm);
                     adds.* = .{
@@ -344,7 +344,7 @@ pub const ExplorerData = struct {
                     });
                 }
             },
-            glfw.KeyBackspace => try self.goBack(),
+            .backspace => try self.goBack(),
             else => {},
         }
     }

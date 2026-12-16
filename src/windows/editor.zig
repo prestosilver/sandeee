@@ -1,5 +1,5 @@
 const std = @import("std");
-const glfw = @import("glfw");
+const wio = @import("wio");
 
 const windows = @import("../windows.zig");
 const drawers = @import("../drawers.zig");
@@ -423,12 +423,12 @@ pub const EditorData = struct {
         try SpriteBatch.global.draw(Sprite, &self.icons[2], self.shader, .{ .x = bnds.x + 74, .y = bnds.y + 4 });
     }
 
-    pub fn click(self: *Self, _: Size, mousepos: Vec2, btn: i32, kind: events.input.ClickKind) !void {
+    pub fn click(self: *Self, _: Size, mousepos: Vec2, btn: wio.MouseButton, kind: events.input.ClickKind) !void {
         if (kind == .up)
             self.click_down = false;
 
         switch (btn) {
-            0 => {
+            .left => {
                 if (kind == .single) {
                     const open = Rect{ .w = 36, .h = 36 };
                     if (open.contains(mousepos)) {
@@ -690,7 +690,7 @@ pub const EditorData = struct {
         allocator.destroy(self);
     }
 
-    pub fn char(self: *Self, char_string: []const u8, _: i32) !void {
+    pub fn char(self: *Self, char_string: []const u8, _: wio.Modifiers) !void {
         if (std.mem.eql(u8, char_string, "\n")) return;
 
         // TODO: figure out support for this
@@ -727,9 +727,9 @@ pub const EditorData = struct {
         }
     }
 
-    pub fn key(self: *Self, keycode: i32, mods: i32, down: bool) !void {
+    pub fn key(self: *Self, keycode: wio.Key, mods: wio.Modifiers, down: bool) !void {
         if (!down) return;
-        if (keycode == glfw.KeyN and mods == (glfw.ModifierControl)) {
+        if (keycode == .n and mods.control) {
             try self.newFile();
             return;
         }
@@ -737,9 +737,9 @@ pub const EditorData = struct {
         if (self.buffer == null) return;
 
         switch (keycode) {
-            glfw.KeyA => {
+            .a => {
                 if (self.buffer) |buffer| {
-                    if (mods == glfw.ModifierControl) {
+                    if (mods.control) {
                         self.abs_cursor_pos = .{};
                         self.abs_cursor_end = .{
                             .y = buffer.items.len,
@@ -748,8 +748,8 @@ pub const EditorData = struct {
                     }
                 }
             },
-            glfw.KeyC => {
-                if (mods == glfw.ModifierControl) {
+            .c => {
+                if (mods.control) {
                     const sel = try self.getSel();
                     defer allocator.free(sel);
 
@@ -758,19 +758,19 @@ pub const EditorData = struct {
                     return;
                 }
             },
-            glfw.KeyS => {
-                if (mods == glfw.ModifierControl) {
+            .s => {
+                if (mods.control) {
                     try self.save();
 
                     return;
                 }
             },
-            glfw.KeyTab => {
+            .tab => {
                 inline for (0..TAB_WIDTH) |_| {
                     try self.char(" ", mods);
                 }
             },
-            glfw.KeyEnter => {
+            .enter => {
                 if (self.buffer) |*buffer| {
                     try self.deleteSel();
 
@@ -808,7 +808,7 @@ pub const EditorData = struct {
                     self.modified = true;
                 }
             },
-            glfw.KeyDelete => {
+            .delete => {
                 if (self.buffer) |*buffer| {
                     if (self.abs_cursor_pos.y != self.abs_cursor_end.y or
                         self.abs_cursor_pos.x != self.abs_cursor_end.x)
@@ -839,7 +839,7 @@ pub const EditorData = struct {
                     }
                 }
             },
-            glfw.KeyBackspace => {
+            .backspace => {
                 if (self.buffer) |*buffer| {
                     if (self.abs_cursor_pos.y != self.abs_cursor_end.y or
                         self.abs_cursor_pos.x != self.abs_cursor_end.x)
@@ -878,9 +878,9 @@ pub const EditorData = struct {
                     }
                 }
             },
-            glfw.KeyLeft => {
+            .left => {
                 if (self.buffer) |buffer| {
-                    if (mods == glfw.ModifierShift) {
+                    if (mods.shift) {
                         if (self.abs_cursor_end.x > 0) {
                             self.abs_cursor_end.x -= 1;
                         } else if (self.abs_cursor_end.y != 0) {
@@ -899,9 +899,9 @@ pub const EditorData = struct {
                     }
                 }
             },
-            glfw.KeyRight => {
+            .right => {
                 if (self.buffer) |buffer| {
-                    if (mods == glfw.ModifierShift) {
+                    if (mods.shift) {
                         if (self.abs_cursor_end.x >= buffer.items[self.abs_cursor_end.y].text.items.len) {
                             if (self.abs_cursor_end.y < buffer.items.len - 1) {
                                 self.abs_cursor_end.y += 1;
@@ -924,9 +924,9 @@ pub const EditorData = struct {
                     }
                 }
             },
-            glfw.KeyUp => {
+            .up => {
                 if (self.buffer) |_| {
-                    if (mods == glfw.ModifierShift) {
+                    if (mods.shift) {
                         if (self.abs_cursor_end.y > 0)
                             self.abs_cursor_end.y -= 1;
                     } else {
@@ -936,9 +936,9 @@ pub const EditorData = struct {
                     }
                 }
             },
-            glfw.KeyDown => {
+            .down => {
                 if (self.buffer) |buffer| {
-                    if (mods == glfw.ModifierShift) {
+                    if (mods.shift) {
                         if (self.abs_cursor_end.y < buffer.items.len - 1)
                             self.abs_cursor_end.y += 1;
                     } else {

@@ -3,7 +3,7 @@ const std = @import("std");
 const builtin = @import("builtin");
 const options = @import("options");
 const steam = @import("steam");
-const glfw = @import("glfw");
+const wio = @import("wio");
 const zgl = @import("zgl");
 const flags = @import("flags");
 
@@ -192,14 +192,14 @@ var show_fps: bool = false;
 
 var crt_enable = true;
 
-pub fn blit() !void {
-    const start_time = glfw.getTime();
+pub fn blit(hidden: bool) !void {
+    const start_time: std.Io.Timestamp = std.Io.Clock.awake.now(util.io);
 
     // actual gl calls start here
     graphics.Context.makeCurrent();
     defer graphics.Context.makeNotCurrent();
 
-    if (glfw.getWindowAttrib(graphics.Context.instance.window, glfw.Iconified) != 0) {
+    if (hidden) {
         // for when minimized render nothing
         graphics.Context.clear();
 
@@ -248,7 +248,7 @@ pub fn blit() !void {
         rendered_texture.bind(.@"2d");
 
         crt_shader.program.use();
-        crt_shader.setFloat("time", @as(f32, @floatCast(glfw.getTime())));
+        crt_shader.setFloat("time", @as(f32, @floatFromInt(start_time.toMilliseconds())) / std.time.ms_per_s);
 
         zgl.disable(.blend);
 
@@ -260,7 +260,7 @@ pub fn blit() !void {
         zgl.bindBuffer(.invalid, .array_buffer);
     }
 
-    Vm.Manager.last_render_time = glfw.getTime() - start_time;
+    Vm.Manager.last_render_time = start_time.durationTo(std.Io.Clock.awake.now(util.io));
 
     // swap buffer
     graphics.Context.swap();
@@ -271,20 +271,20 @@ pub fn stateChange(event: system_events.EventStateChange) !void {
 }
 
 pub fn keyDown(event: input_events.EventKeyDown) !void {
-    if (event.key == glfw.KeyF12) {
+    if (event.key == .f12) {
         show_fps = !show_fps;
     }
 
-    if (event.key == glfw.KeyF10) {
+    if (event.key == .f10) {
         ui.Context.debug = !ui.Context.debug;
     }
 
-    if (event.key == glfw.KeyF12 and event.mods & glfw.ModifierControl != 0) {
+    if (event.key == .f12 and event.mods.control) {
         const foo: ?*u32 = null;
         log.log.info("{}", foo.?);
     }
 
-    if (event.key == glfw.KeyV and event.mods == glfw.ModifierControl) {
+    if (event.key == .v and event.mods.control) {
         try events.EventManager.event_clipboard_paste.send(.{});
 
         return;
@@ -314,7 +314,10 @@ pub fn mouseMove(event: input_events.EventMouseMove) !void {
 }
 
 pub fn mouseScroll(event: input_events.EventMouseScroll) !void {
-    try game_states.getPtr(current_state).mousescroll(.{ .x = @floatCast(event.x), .y = @floatCast(event.y) });
+    try game_states.getPtr(current_state).mousescroll(switch (event.direction) {
+        .vertical => .{ .x = 0, .y = event.magnitude },
+        .horizontal => .{ .x = event.magnitude, .y = 0 },
+    });
 }
 
 pub fn notificationSend(_: system_events.EventNotificationSend) !void {
@@ -325,24 +328,22 @@ pub fn copy(event: input_events.EventClipboardCopy) !void {
     const to_copy = try strings.encode(event.value, .eeech, .unicode);
     defer allocator.free(to_copy);
 
-    const to_copyz = try allocator.dupeSentinel(u8, to_copy, 0);
-    defer allocator.free(to_copyz);
-
-    glfw.setClipboardString(graphics.Context.instance.window, to_copyz);
+    graphics.Context.instance.window.setClipboardText(to_copy);
 }
 
 pub fn paste(_: input_events.EventClipboardPaste) !void {
-    if (glfw.getClipboardString(graphics.Context.instance.window)) |clipboard_text_ansi| {
-        const clipboard_text = try strings.encode(clipboard_text_ansi, .unicode, .eeech);
-        defer allocator.free(clipboard_text);
+    // TODO: convert to wio
+    // if (graphics.Context.instance.window.getClipboardText()) |clipboard_text_ansi| {
+    //     const clipboard_text = try strings.encode(clipboard_text_ansi, .unicode, .eeech);
+    //     defer allocator.free(clipboard_text);
 
-        for (clipboard_text) |ch| {
-            if (ch == '\n') {
-                try game_states.getPtr(current_state).keypress(glfw.KeyEnter, 0, true);
-                try game_states.getPtr(current_state).keypress(glfw.KeyEnter, 0, false);
-            } else try game_states.getPtr(current_state).keychar(&.{ch}, 0);
-        }
-    }
+    //     for (clipboard_text) |ch| {
+    //         if (ch == '\n') {
+    //             try game_states.getPtr(current_state).keypress(glfw.KeyEnter, 0, true);
+    //             try game_states.getPtr(current_state).keypress(glfw.KeyEnter, 0, false);
+    //         } else try game_states.getPtr(current_state).keychar(&.{ch}, 0);
+    //     }
+    // }
 }
 
 pub fn settingSet(event: system_events.EventSettingSet) !void {
@@ -455,7 +456,7 @@ pub fn drawLoading(self: *LoadingState) void {
         self.draw(graphics.Context.instance.size) catch {};
 
         if (!self.done.load(.monotonic) and !paniced) {
-            blit() catch {};
+            blit(false) catch {};
         }
 
         std.Thread.yield() catch {};
@@ -521,9 +522,6 @@ fn fullPanic(msg: []const u8, first_trace_addr: ?usize) noreturn {
         std.process.exit(1);
     }
 
-    // disable events on loading screen
-    input_events.setup(graphics.Context.instance.window, true);
-
     // update game state
     current_state = .crash;
 
@@ -532,7 +530,9 @@ fn fullPanic(msg: []const u8, first_trace_addr: ?usize) noreturn {
 
     SpriteBatch.global.clear() catch {};
 
-    while (graphics.Context.poll()) {
+    while (true) {
+        graphics.Context.poll();
+
         // get crash state
         const state = game_states.getPtr(.crash);
 
@@ -547,7 +547,7 @@ fn fullPanic(msg: []const u8, first_trace_addr: ?usize) noreturn {
             break;
         };
 
-        blit() catch |err| {
+        blit(false) catch |err| {
             log.log.err("The crash state failed to blit {}", .{err});
 
             break;
@@ -675,9 +675,9 @@ pub fn main(init: std.process.Init) void {
 
     runGame() catch |err| {
         const name = switch (err) {
-            error.FramebufferSetupFail, error.ShaderCompileError, error.APIUnavailable => "Your GPU might not support SandEEE.",
+            error.FramebufferSetupFail, error.ShaderCompileError => "Your GPU might not support SandEEE.",
             error.NoDevice => "Your audio hardware might not support SandEEE.",
-            error.WrongSize, error.TextureMissing => "Failed to load an internal texture.",
+            error.TextureMissing => "Failed to load an internal texture.",
             error.ThreadQuotaExceeded => "Your cpu does not support sandEEE",
             error.LockedMemoryLimitExceeded, error.OutOfMemory => "You do not have enough memory for sandeee",
             // error.NoProfFolder => "There is no prof folder on your disk.",
@@ -1038,7 +1038,6 @@ pub fn runGame() !void {
 
     // run setup
     try game_states.getPtr(.disks).setup();
-    input_events.setup(graphics.Context.instance.window, true);
 
     // setup state machine
     var prev = current_state;
@@ -1046,25 +1045,23 @@ pub fn runGame() !void {
     // fps tracker stats
     var fps: f32 = 0;
     var last_tick: std.Io.Timestamp = std.Io.Clock.awake.now(util.io);
-    var last_frame_end: f64 = 0;
-
-    glfw.setTime(0);
+    var last_frame_end: std.Io.Timestamp = std.Io.Clock.awake.now(util.io);
 
     log.log.info("Target fps = {}", .{graphics.Context.instance.refresh_rate});
 
+    const hidden: bool = false;
+
     // main loop
-    while (graphics.Context.poll()) {
-        // get the time & update
-        const start_time = glfw.getTime();
+    main_loop: while (true) {
+        const start_time = std.Io.Clock.awake.now(util.io);
 
         // get the current state
         const state = game_states.getPtr(prev);
 
         // pause the game on minimize
-        if (glfw.getWindowAttrib(graphics.Context.instance.window, glfw.Iconified) == 0) {
-
+        if (!hidden) {
             // update the game state
-            try state.update(@max(1 / graphics.Context.instance.refresh_rate, @as(f32, @floatCast(Vm.Manager.last_frame_time))));
+            try state.update(@max(1 / graphics.Context.instance.refresh_rate, @as(f32, @floatFromInt(Vm.Manager.last_frame_time.toMilliseconds())) / std.time.ms_per_s));
 
             // get tris
             try state.draw(graphics.Context.instance.size);
@@ -1086,7 +1083,7 @@ pub fn runGame() !void {
                     var idx: usize = 0;
                 };
                 if (counter.idx % 100 == 0)
-                    log.log.debug("Rendered in {d:.6}ms", .{Vm.Manager.last_render_time * 1000});
+                    log.log.debug("Rendered in {f}", .{Vm.Manager.last_render_time});
                 counter.idx += 1;
             }
 
@@ -1106,27 +1103,40 @@ pub fn runGame() !void {
             fps = 0;
         }
 
-        // the state changed
-        if (current_state != prev) {
-            prev = current_state;
+        // get the time & update
+        graphics.Context.poll();
+        while (graphics.Context.instance.events.pop()) |event| {
+            try input_events.processEvent(event);
 
-            state.deinit();
+            switch (event) {
+                .close => break :main_loop,
+                else => {},
+            }
+        }
 
-            // run setup
-            try game_states.getPtr(current_state).setup();
-        } else {
-            // track update time
-            Vm.Manager.last_update_time = glfw.getTime() - start_time;
+        { // draw
+            // the state changed
+            if (current_state != prev) {
+                prev = current_state;
 
-            // this render is in else to fix single frame bugs
-            try blit();
-            fps += 1;
+                state.deinit();
 
-            // update the time
-            const frame_time = glfw.getTime() - last_frame_end;
-            if (frame_time != 0) {
-                Vm.Manager.last_frame_time = frame_time;
-                last_frame_end = glfw.getTime();
+                // run setup
+                try game_states.getPtr(current_state).setup();
+            } else {
+                // track update time
+                Vm.Manager.last_update_time = start_time.durationTo(std.Io.Clock.awake.now(util.io));
+
+                // this render is in else to fix single frame bugs
+                try blit(hidden);
+                fps += 1;
+
+                // update the time
+                const frame_time = last_frame_end.durationTo(std.Io.Clock.awake.now(util.io));
+                if (frame_time.toMicroseconds() != 0) {
+                    Vm.Manager.last_frame_time = frame_time;
+                    last_frame_end = std.Io.Clock.awake.now(util.io);
+                }
             }
         }
     }

@@ -1,5 +1,5 @@
 const std = @import("std");
-const glfw = @import("glfw");
+const wio = @import("wio");
 
 const drawers = @import("../drawers.zig");
 const math = @import("../math.zig");
@@ -150,8 +150,8 @@ pub fn onEvent(element: *Element, event: *Event, _: *anyopaque) bool {
 
     switch (event.kind) {
         .key_down => {
-            if (event.data.key.key == glfw.KeySpace or
-                event.data.key.key == glfw.KeyEnter)
+            if (event.data.key.key == .space or
+                event.data.key.key == .enter)
                 if (element.flags.enabled) {
                     var ev: Event = .{
                         .kind = .mouse_click,

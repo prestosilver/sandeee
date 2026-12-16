@@ -1,6 +1,6 @@
 const options = @import("options");
 const std = @import("std");
-const glfw = @import("glfw");
+const wio = @import("wio");
 
 const drawers = @import("../drawers.zig");
 const loaders = @import("../loaders.zig");
@@ -99,7 +99,7 @@ pub fn update(self: *GSLogout, dt: f32) !void {
     if (self.time < 0) {
         switch (target) {
             .quit => {
-                glfw.setWindowShouldClose(graphics.Context.instance.window, true);
+                //TODO: glfw.setWindowShouldClose(graphics.Context.instance.window, true);
             },
             .bios => {
                 try events.EventManager.event_state_change.send(.{ .target_state = .disks });

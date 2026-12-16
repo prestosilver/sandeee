@@ -1,6 +1,6 @@
 const std = @import("std");
 const builtin = @import("builtin");
-const glfw = @import("glfw");
+const wio = @import("wio");
 const zgl = @import("zgl");
 
 const Windows = @import("../windows.zig");
@@ -61,8 +61,8 @@ pub const VMData = struct {
     time: f32 = 0,
     fps: f32 = 0,
     debug: bool = false,
-    input: std.array_list.Managed(i32) = .init(allocator),
-    mousebtn: ?i32 = null,
+    input: std.array_list.Managed(wio.Key) = .init(allocator),
+    mousebtn: ?wio.MouseButton = null,
     mousepos: Vec2 = .{},
 
     tags: struct {
@@ -276,10 +276,10 @@ pub const VMData = struct {
         }
     }
 
-    pub fn key(self: *Self, keycode: i32, _: i32, down: bool) !void {
+    pub fn key(self: *Self, keycode: wio.Key, _: wio.Modifiers, down: bool) !void {
         if (!down) {
-            const len = std.mem.replacementSize(i32, self.input.items, &.{keycode}, &.{});
-            _ = std.mem.replace(i32, self.input.items, &.{keycode}, &.{}, self.input.items);
+            const len = std.mem.replacementSize(wio.Key, self.input.items, &.{keycode}, &.{});
+            _ = std.mem.replace(wio.Key, self.input.items, &.{keycode}, &.{}, self.input.items);
             self.input.shrinkRetainingCapacity(len);
 
             return;
@@ -287,12 +287,12 @@ pub const VMData = struct {
 
         try self.input.append(keycode);
 
-        if (keycode == glfw.KeyF10) {
+        if (keycode == .f10) {
             self.debug = !self.debug;
         }
     }
 
-    pub fn click(self: *Self, _: Size, pos: Vec2, btn: i32, kind: events.input.ClickKind) !void {
+    pub fn click(self: *Self, _: Size, pos: Vec2, btn: wio.MouseButton, kind: events.input.ClickKind) !void {
         if (kind == .down)
             self.mousebtn = btn
         else if (kind == .up)

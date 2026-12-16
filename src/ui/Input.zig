@@ -1,5 +1,5 @@
 const std = @import("std");
-const glfw = @import("glfw");
+const wio = @import("wio");
 
 const math = @import("../math.zig");
 const util = @import("../util.zig");
@@ -241,7 +241,7 @@ pub fn onEvent(element: *Element, event: *Event, _: *anyopaque) bool {
             return true;
         },
         .mouse_down => {
-            if (event.data.mouse.button == 0) {
+            if (event.data.mouse.button == .left) {
                 const content_rect = element.contentRect();
                 const rel_x = event.data.mouse.pos.x - content_rect.x + self.scroll_x;
                 self.cursor = self.pixelToCursor(rel_x);
@@ -265,26 +265,26 @@ pub fn onEvent(element: *Element, event: *Event, _: *anyopaque) bool {
         },
         .key_down => {
             switch (event.data.key.key) {
-                glfw.KeyLeft => {
+                .left => {
                     // TODO: skip
                     // if (event.data.mods & glfw.ModifierControl != 0) {
                     // }
                     if (self.cursor > 0)
                         self.cursor -= 1;
-                    if (event.data.key.mods & glfw.ModifierShift == 0)
+                    if (!event.data.key.mods.shift)
                         self.sel_start = null
                     else if (self.sel_start == null)
                         self.sel_start = self.cursor + 1;
 
                     self.sel_end = self.cursor;
                 },
-                glfw.KeyRight => {
+                .right => {
                     // TODO: skip
-                    // if (event.data.mods & glfw.ModifierControl != 0) {
+                    // if (event.data.mods.control) {
                     // }
                     if (self.cursor < self.input.items.len)
                         self.cursor += 1;
-                    if (event.data.key.mods & glfw.ModifierShift == 0)
+                    if (!event.data.key.mods.shift)
                         self.sel_start = null
                     else if (self.sel_start == null)
                         self.sel_start = self.cursor - 1;
@@ -293,26 +293,26 @@ pub fn onEvent(element: *Element, event: *Event, _: *anyopaque) bool {
                 },
                 // TODO: key home
                 // TODO: key end
-                glfw.KeyBackspace => {
+                .backspace => {
                     if (element.flags.enabled) {
                         self.delete(.backward);
                         context.dispatchChange(element, .{ .text = self.input.items });
                     }
                 },
-                glfw.KeyDelete => {
+                .delete => {
                     if (element.flags.enabled) {
                         self.delete(.forward);
                         context.dispatchChange(element, .{ .text = self.input.items });
                     }
                 },
-                glfw.KeyEnter => {
+                .enter => {
                     var ev: Event = .{
                         .kind = .submit,
                     };
                     return context.dispatch(element, &ev);
                 },
-                glfw.KeyA => {
-                    if (event.data.key.mods & glfw.ModifierControl != 0) {
+                .a => {
+                    if (event.data.key.mods.control) {
                         self.sel_start = 0;
                         self.sel_end = self.input.items.len;
                         self.cursor = self.sel_end;

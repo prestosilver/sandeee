@@ -65,8 +65,6 @@ pub fn measure(element: *Element, avail: Size) Size {
     self.flags.hbar_visible = self.flags.hbar_always | (self.content_size.x > avail.w);
     self.flags.vbar_visible = self.flags.vbar_always | (self.content_size.y > avail.h);
 
-    std.log.info("h{} v{}", .{ self.flags.hbar_visible, self.flags.vbar_visible });
-
     return avail;
 }
 

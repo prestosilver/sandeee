@@ -1,5 +1,5 @@
 const std = @import("std");
-const glfw = @import("glfw");
+const wio = @import("wio");
 
 const sandeee_data = @import("../../data.zig");
 const drawers = @import("../../drawers.zig");
@@ -83,10 +83,10 @@ pub const PopupFilePick = struct {
             });
     }
 
-    pub fn key(self: *Self, keycode: c_int, _: c_int, down: bool) !void {
+    pub fn key(self: *Self, keycode: wio.Key, _: wio.Modifiers, down: bool) !void {
         if (!down) return;
 
-        if (keycode == glfw.KeyBackspace) {
+        if (keycode == .backspace) {
             if (self.err) |err|
                 allocator.free(err);
             self.err = null;
@@ -94,7 +94,7 @@ pub const PopupFilePick = struct {
             _ = self.path.pop();
         }
 
-        if (keycode == glfw.KeyEnter) {
+        if (keycode == .enter) {
             const root = try files.FolderLink.resolve(.root);
 
             const file = root.getFile(self.path.items) catch {
@@ -109,7 +109,7 @@ pub const PopupFilePick = struct {
         }
     }
 
-    pub fn char(self: *Self, char_string: []const u8, _: i32) !void {
+    pub fn char(self: *Self, char_string: []const u8, _: wio.Modifiers) !void {
         // TODO: better multi char support
         if (std.mem.eql(u8, char_string, "\n")) return;
         if (char_string.len > 1) return;

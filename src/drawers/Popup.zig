@@ -1,4 +1,5 @@
 const std = @import("std");
+const wio = @import("wio");
 
 const drawers = @import("../drawers.zig");
 const system = @import("../system.zig");
@@ -41,8 +42,8 @@ pub const PopupData = struct {
 
         const VTable = struct {
             draw: *const fn (*anyopaque, bnds: Rect, font: *Font) DrawError!void,
-            key: *const fn (*anyopaque, i32, i32, bool) events.input.EventKeyDown.Error!void,
-            char: *const fn (*anyopaque, []const u8, i32) events.input.EventKeyChar.Error!void,
+            key: *const fn (*anyopaque, wio.Key, wio.Modifiers, bool) events.input.EventKeyDown.Error!void,
+            char: *const fn (*anyopaque, []const u8, wio.Modifiers) events.input.EventKeyChar.Error!void,
             click: *const fn (*anyopaque, Vec2) events.input.EventMouseClick.Error!void,
             deinit: *const fn (*anyopaque) void,
         };
@@ -54,11 +55,11 @@ pub const PopupData = struct {
             return self.vtable.draw(self.ptr, bnds, font);
         }
 
-        pub fn char(self: *Self, keycode: []const u8, mods: i32) !void {
+        pub fn char(self: *Self, keycode: []const u8, mods: wio.Modifiers) !void {
             return self.vtable.char(self.ptr, keycode, mods);
         }
 
-        pub fn key(self: *Self, keycode: i32, mods: i32, down: bool) !void {
+        pub fn key(self: *Self, keycode: wio.Key, mods: wio.Modifiers, down: bool) !void {
             return self.vtable.key(self.ptr, keycode, mods, down);
         }
 
@@ -86,7 +87,7 @@ pub const PopupData = struct {
                     return @call(.always_inline, ptr_info.pointer.child.draw, .{ self, bnds, font });
                 }
 
-                fn keyImpl(pointer: *anyopaque, keycode: c_int, mods: c_int, down: bool) !void {
+                fn keyImpl(pointer: *anyopaque, keycode: wio.Key, mods: wio.Modifiers, down: bool) !void {
                     if (std.meta.hasMethod(child_t, "key")) {
                         const self: Ptr = @ptrCast(@alignCast(pointer));
 
@@ -94,7 +95,7 @@ pub const PopupData = struct {
                     }
                 }
 
-                fn charImpl(pointer: *anyopaque, keycode: []const u8, mods: i32) !void {
+                fn charImpl(pointer: *anyopaque, keycode: []const u8, mods: wio.Modifiers) !void {
                     if (std.meta.hasMethod(child_t, "char")) {
                         const self: Ptr = @ptrCast(@alignCast(pointer));
 

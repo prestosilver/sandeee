@@ -1,6 +1,6 @@
 const options = @import("options");
 const builtin = @import("builtin");
-const glfw = @import("glfw");
+const wio = @import("wio");
 const std = @import("std");
 
 const sandeee_data = @import("../data.zig");
@@ -63,7 +63,7 @@ disk_name: std.ArrayList(u8) = undefined,
 disk_buffer: [MAX_VALUE_LEN + 4]u8 = undefined,
 offset: f32 = 0,
 
-pub fn keychar(self: *GSInstaller, char_string: []const u8, _: c_int) !void {
+pub fn keychar(self: *GSInstaller, char_string: []const u8, _: wio.Modifiers) !void {
     if (std.mem.eql(u8, char_string, "\n")) return;
     if (char_string.len > 1) return;
 
@@ -257,13 +257,13 @@ pub fn removeChar(self: *GSInstaller) !void {
     }
 }
 
-pub fn keypress(self: *GSInstaller, keycode: c_int, _: c_int, down: bool) !void {
+pub fn keypress(self: *GSInstaller, keycode: wio.Key, _: wio.Modifiers, down: bool) !void {
     if (!down) return;
     switch (keycode) {
-        glfw.KeyBackspace => {
+        .backspace => {
             try self.removeChar();
         },
-        glfw.KeyEnter => {
+        .enter => {
             switch (self.status) {
                 .naming => {
                     try self.select_sound.play();

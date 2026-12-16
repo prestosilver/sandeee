@@ -1,5 +1,5 @@
 const std = @import("std");
-const glfw = @import("glfw");
+const wio = @import("wio");
 const builtin = @import("builtin");
 
 const windows = @import("../windows.zig");
@@ -256,7 +256,7 @@ const EmailData = struct {
         });
     }
 
-    pub fn key(self: *Self, keycode: i32, mods: i32, down: bool) !void {
+    pub fn key(self: *Self, keycode: wio.Key, mods: wio.Modifiers, down: bool) !void {
         self.ui_data.context.keyEvent(keycode, mods, down);
     }
 
@@ -493,7 +493,7 @@ const EmailData = struct {
         }
     }
 
-    pub fn click(self: *Self, _: Size, _: Vec2, btn: i32, kind: ClickKind) !void {
+    pub fn click(self: *Self, _: Size, _: Vec2, btn: wio.MouseButton, kind: ClickKind) !void {
         self.ui_data.context.mouseClick(kind, btn);
     }
 
@@ -512,7 +512,7 @@ const EmailData = struct {
         });
     }
 
-    pub fn char(self: *Self, char_string: []const u8, _: i32) !void {
+    pub fn char(self: *Self, char_string: []const u8, _: wio.Modifiers) !void {
         self.ui_data.context.textInput(char_string);
     }
 

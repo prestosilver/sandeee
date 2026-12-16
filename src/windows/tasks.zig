@@ -175,9 +175,13 @@ pub const TasksData = struct {
         std.mem.copyForwards(f32, self.vm_graph.data.data[0 .. self.vm_graph.data.data.len - 1], self.vm_graph.data.data[1..]);
         std.mem.copyForwards(f32, self.render_graph.data.data[0 .. self.render_graph.data.data.len - 1], self.render_graph.data.data[1..]);
 
-        var acc: f32 = @floatCast(Vm.Manager.last_vm_time / Vm.Manager.last_frame_time);
+        var acc: f32 = 0.0;
+        const last_frame_float: f32 = @floatFromInt(Vm.Manager.last_frame_time.toMicroseconds());
+        const last_vm_float: f32 = @floatFromInt(Vm.Manager.last_vm_time.toMicroseconds());
+        const last_render_float: f32 = @floatFromInt(Vm.Manager.last_render_time.toMicroseconds());
+        acc += last_vm_float / last_frame_float;
         self.vm_graph.data.data[self.vm_graph.data.data.len - 1] = acc;
-        acc += @floatCast(Vm.Manager.last_render_time / Vm.Manager.last_frame_time);
+        acc += last_render_float / last_frame_float;
         self.render_graph.data.data[self.render_graph.data.data.len - 1] = acc;
     }
 

@@ -1,7 +1,7 @@
 const builtin = @import("builtin");
 const options = @import("options");
 const std = @import("std");
-const glfw = @import("glfw");
+const wio = @import("wio");
 
 const drawers = @import("../drawers.zig");
 const windows = @import("../windows.zig");
@@ -32,6 +32,7 @@ const allocator = util.allocator;
 const graphics = util.graphics;
 const storage = util.storage;
 const audio = util.audio;
+const log = util.log;
 
 const EventManager = events.EventManager;
 const system_events = events.system;
@@ -140,7 +141,8 @@ pub fn update(self: *GSDisks, dt: f32) !void {
             }
 
             if (self.sel == self.disks.items.len - 1) {
-                glfw.setWindowShouldClose(graphics.Context.instance.window, true);
+                // glfw.setWindowShouldClose(graphics.Context.instance.window, true);
+                // TODO: quit game
             } else if (self.sel == self.disks.items.len - 2) {
                 try events.EventManager.event_state_change.send(.{ .target_state = .recovery });
             } else if (self.sel == self.disks.items.len - 3) {
@@ -152,7 +154,7 @@ pub fn update(self: *GSDisks, dt: f32) !void {
             if (self.sel == 0) {
                 try events.EventManager.event_state_change.send(.{ .target_state = .installer });
             } else {
-                glfw.setWindowShouldClose(graphics.Context.instance.window, true);
+                // TODO: glfw.setWindowShouldClose(graphics.Context.instance.window, true);
             }
             return;
         }
@@ -211,15 +213,15 @@ pub fn draw(self: *GSDisks, _: Size) !void {
     }
 }
 
-pub fn keypress(self: *GSDisks, key: c_int, _: c_int, down: bool) !void {
+pub fn keypress(self: *GSDisks, key: wio.Key, _: wio.Modifiers, down: bool) !void {
     if (!down) return;
 
     self.auto = false;
     switch (key) {
-        glfw.KeyEnter => {
+        .enter => {
             self.remaining = 0;
         },
-        glfw.KeyDown => {
+        .down => {
             if (self.sel < self.disks.items.len - 1) {
                 if (self.sel + 1 == self.start + TOTAL_LINES - 1) {
                     self.start += 1;
@@ -228,7 +230,7 @@ pub fn keypress(self: *GSDisks, key: c_int, _: c_int, down: bool) !void {
                 try self.blip_sound.play();
             }
         },
-        glfw.KeyUp => {
+        .up => {
             if (self.sel > 0) {
                 if (self.sel - 1 == self.start) {
                     if (self.start > 0)
@@ -239,7 +241,8 @@ pub fn keypress(self: *GSDisks, key: c_int, _: c_int, down: bool) !void {
                 try self.blip_sound.play();
             }
         },
-        else => if (glfw.getKeyName(key, 0)) |name| {
+        else => {
+            const name = @tagName(key);
             for (self.disks.items, 0..) |disk, idx| {
                 if (std.ascii.toUpper(name[0]) == disk[0]) {
                     self.sel = idx;

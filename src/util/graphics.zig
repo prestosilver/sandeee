@@ -1,5 +1,5 @@
 const std = @import("std");
-const glfw = @import("glfw");
+const wio = @import("wio");
 const zgl = @import("zgl");
 
 const math = @import("../math.zig");
@@ -16,12 +16,16 @@ const Shader = util.Shader;
 const allocator = util.allocator;
 const log = util.log;
 
+const gl_options: wio.GlOptions = .{};
+
 pub var is_init = false;
 
 pub const Context = struct {
     pub var instance: Context = undefined;
 
-    window: ?*glfw.Window,
+    window: wio.Window,
+    events: wio.EventQueue = .empty,
+    gl_context: wio.GlContext,
     color: Color,
     shaders: std.array_list.Managed(Shader),
     lock: std.Io.Mutex = .init,
@@ -30,20 +34,16 @@ pub const Context = struct {
 
     pub fn makeCurrent() void {
         instance.lock.lock(util.io) catch unreachable;
-        glfw.makeContextCurrent(instance.window);
+        instance.window.glMakeContextCurrent(instance.gl_context);
     }
 
     pub fn makeNotCurrent() void {
-        glfw.makeContextCurrent(null);
+        wio.glReleaseCurrentContext();
         instance.lock.unlock(util.io);
     }
 
-    pub fn cursorMode(val: c_int) void {
-        glfw.SetInputMode(instance.window, glfw._CURSOR, val);
-    }
-
-    export fn errorCallback(err: c_int, description: [*:0]const u8) void {
-        log.err("{s}, {}\n", .{ description, err });
+    pub fn cursorMode(val: wio.Cursor) void {
+        instance.window.setCursor(val);
     }
 
     const GfxError = error{
@@ -52,7 +52,7 @@ pub const Context = struct {
     };
 
     pub fn getGlFn(_: void, func: [:0]const u8) ?zgl.binding.FunctionPointer {
-        return @ptrCast(glfw.getProcAddress(func));
+        return @ptrCast(wio.glGetProcAddress(func));
     }
 
     pub fn glDebug(source: zgl.DebugSource, msg_type: zgl.DebugMessageType, id: usize, severity: zgl.DebugSeverity, message: []const u8) void {
@@ -67,31 +67,34 @@ pub const Context = struct {
     pub const GraphicsOptions = struct {
         real_fullscreen: bool,
         fullscreen: bool,
+        size: Size = .{ .w = 640, .h = 480 },
     };
 
-    pub fn init(name: [*:0]const u8, options: GraphicsOptions) !void {
-        _ = glfw.setErrorCallback(errorCallback);
+    pub fn init(title: []const u8, options: GraphicsOptions) !void {
+        try wio.init(.{
+            .allocator = allocator,
+            .io = util.io,
+            .eventFn = wio.EventQueue.eventFn,
+        });
 
-        try glfw.init();
+        const mode: wio.WindowMode = .normal; //TODO: fullscreen
 
-        const monitor = glfw.getPrimaryMonitor();
+        var win: wio.Window = try .create(.{
+            .title = title,
+            .size = .{
+                .width = @intFromFloat(options.size.w),
+                .height = @intFromFloat(options.size.h),
+            },
+            .mode = mode,
+            .gl_options = gl_options,
+            .event_fn_data = &instance.events,
+        });
 
-        const mode = glfw.getVideoMode(monitor).?;
+        const gl_context = try win.glCreateContext(.{
+            .options = gl_options,
+        });
 
-        const win = if (!options.fullscreen) create: {
-            glfw.windowHint(glfw.Resizable, 1);
-            break :create try glfw.createWindow(800, 600, name, null, null);
-        } else if (options.real_fullscreen) create: {
-            break :create try glfw.createWindow(mode.width, mode.height, name, monitor, null);
-        } else create: {
-            glfw.windowHint(glfw.RedBits, mode.redBits);
-            glfw.windowHint(glfw.GreenBits, mode.greenBits);
-            glfw.windowHint(glfw.BlueBits, mode.blueBits);
-            glfw.windowHint(glfw.RefreshRate, mode.refreshRate);
-            break :create try glfw.createWindow(mode.width, mode.height, name, monitor, null);
-        };
-
-        glfw.makeContextCurrent(win);
+        win.glMakeContextCurrent(gl_context);
 
         zgl.loadExtensions({}, getGlFn) catch |err| switch (err) {
             error.EntryPointNotFound => {},
@@ -99,18 +102,14 @@ pub const Context = struct {
         };
         zgl.debugMessageCallback({}, glDebug);
 
-        glfw.swapInterval(1);
+        win.glSwapInterval(1);
 
-        var w: c_int = 0;
-        var h: c_int = 0;
-
-        glfw.getFramebufferSize(win, &w, &h);
-
-        glfw.setInputMode(win, glfw.Cursor, glfw.CursorHidden);
+        win.setCursor(.none);
+        win.enableTextInput(.{});
 
         zgl.depthFunc(.always);
 
-        glfw.makeContextCurrent(null);
+        wio.glReleaseCurrentContext();
 
         is_init = true;
 
@@ -118,14 +117,14 @@ pub const Context = struct {
             .window = win,
             .color = .black,
             .shaders = .init(allocator),
-            .size = .{ .w = @floatFromInt(w), .h = @floatFromInt(h) },
-            .refresh_rate = @floatFromInt(mode.refreshRate),
+            .size = options.size,
+            .refresh_rate = 60, // TODO: @floatFromInt(mode.refreshRate),
+            .gl_context = gl_context,
         };
     }
 
-    pub fn poll() bool {
-        glfw.pollEvents();
-        return !glfw.windowShouldClose(instance.window);
+    pub fn poll() void {
+        wio.update();
     }
 
     pub fn clear() void {
@@ -136,7 +135,7 @@ pub const Context = struct {
     pub fn swap() void {
         zgl.flush();
 
-        glfw.swapBuffers(instance.window);
+        instance.window.glSwapBuffers();
     }
 
     pub fn regShader(s: Shader) !void {
@@ -167,7 +166,8 @@ pub const Context = struct {
         is_init = false;
 
         instance.shaders.deinit();
-        glfw.destroyWindow(instance.window);
-        glfw.terminate();
+        instance.window.destroy();
+        instance.events.deinit();
+        wio.deinit();
     }
 };

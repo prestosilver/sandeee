@@ -47,8 +47,6 @@ pub fn measure(element: *const Element, _: Size) Size {
         .scale = self.scale,
     });
 
-    log.info("text '{s}' size {any}", .{ self.text, size });
-
     return size;
 }
 

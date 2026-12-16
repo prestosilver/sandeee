@@ -1,4 +1,5 @@
 const std = @import("std");
+const wio = @import("wio");
 
 const Windows = @import("../windows.zig");
 const drawers = @import("../drawers.zig");
@@ -158,13 +159,13 @@ pub const LauncherData = struct {
         self.mousepos = .{ .x = x, .y = y };
     }
 
-    pub fn click(self: *Self, _: Size, _: Vec2, btn: i32, kind: events.input.ClickKind) !void {
+    pub fn click(self: *Self, _: Size, _: Vec2, btn: wio.MouseButton, kind: events.input.ClickKind) !void {
         if (self.shell.vm != null) return;
         if (kind == .down or kind == .up) return;
 
-        if (btn == 0 and kind == .single) {
+        if (btn == .left and kind == .single) {
             self.selected = self.hover_idx;
-        } else if (btn == 0 and kind == .double) {
+        } else if (btn == .left and kind == .double) {
             if (self.hover_idx) |hover_idx|
                 try self.icon_data[hover_idx].run(&self.shell);
 
@@ -172,7 +173,7 @@ pub const LauncherData = struct {
         }
     }
 
-    pub fn key(self: *Self, keycode: i32, _: i32, down: bool) void {
+    pub fn key(self: *Self, keycode: wio.Key, _: wio.Modifiers, down: bool) void {
         if (self.shell.vm != null) return;
         if (!down) return;
 

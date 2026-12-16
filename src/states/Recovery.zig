@@ -1,6 +1,6 @@
 const options = @import("options");
 const std = @import("std");
-const glfw = @import("glfw");
+const wio = @import("wio");
 
 const sandeee_data = @import("../data.zig");
 const drawers = @import("../drawers.zig");
@@ -262,11 +262,11 @@ pub fn draw(self: *GSRecovery, _: Size) !void {
     }
 }
 
-pub fn keypress(self: *GSRecovery, key: c_int, _: c_int, down: bool) !void {
+pub fn keypress(self: *GSRecovery, key: wio.Key, _: wio.Modifiers, down: bool) !void {
     if (!down) return;
 
     switch (key) {
-        glfw.KeyEscape => {
+        .escape => {
             if (self.confirm_sel != null)
                 self.confirm_sel = null
             else if (self.sub_sel != null)
@@ -274,7 +274,7 @@ pub fn keypress(self: *GSRecovery, key: c_int, _: c_int, down: bool) !void {
             else
                 try events.EventManager.event_state_change.send(.{ .target_state = .disks });
         },
-        glfw.KeyEnter => {
+        .enter => {
             if (self.sub_sel) |sub_sel| {
                 if (self.confirm_sel) |confirm| {
                     if (confirm) {
@@ -329,7 +329,7 @@ pub fn keypress(self: *GSRecovery, key: c_int, _: c_int, down: bool) !void {
                 try self.select_sound.play();
             }
         },
-        glfw.KeyDown => {
+        .down => {
             if (self.confirm_sel != null) {
                 self.confirm_sel = false;
             } else if (self.sub_sel) |*sub_sel| {
@@ -342,7 +342,7 @@ pub fn keypress(self: *GSRecovery, key: c_int, _: c_int, down: bool) !void {
                 try self.blip_sound.play();
             }
         },
-        glfw.KeyUp => {
+        .up => {
             if (self.confirm_sel != null) {
                 self.confirm_sel = true;
             } else if (self.sub_sel) |*sub_sel| {
@@ -355,7 +355,8 @@ pub fn keypress(self: *GSRecovery, key: c_int, _: c_int, down: bool) !void {
                 try self.blip_sound.play();
             }
         },
-        else => if (glfw.getKeyName(key, 0)) |name| {
+        else => {
+            const name = @tagName(key);
             if (std.ascii.toUpper(name[0]) == 'X') {
                 if (self.sub_sel) |_| {
                     self.sub_sel = null;

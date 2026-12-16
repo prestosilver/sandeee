@@ -1,5 +1,4 @@
 const std = @import("std");
-const glfw = @import("glfw");
 const zgl = @import("zgl");
 
 const util = @import("../util.zig");
@@ -12,7 +11,7 @@ const log = util.log;
 
 const Self = @This();
 
-pub const LoaderError = std.mem.Allocator.Error || glfw.GLFWError ||
+pub const LoaderError = std.mem.Allocator.Error ||
     util.Shader.ShaderError || std.Io.Cancelable || system.files.DiskError || error{
     InvalidCharacter,
     Overflow,
