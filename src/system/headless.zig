@@ -295,7 +295,7 @@ test "Headless scripts" {
         @panic("Cannot make disks directory.");
 
     Vm.Manager.vm_time = 1.0;
-    Vm.Manager.last_frame_time = 10.0;
+    Vm.Manager.last_frame_time = .fromSeconds(10);
 
     var logging_file = try std.Io.Dir.cwd().createFile(std.testing.io, "zig-out/test_output.md", .{});
     defer logging_file.close(std.testing.io);
