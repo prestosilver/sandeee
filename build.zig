@@ -819,7 +819,6 @@ pub fn build(b: *std.Build) !void {
         exe.root_module.addObjectFile(rc_file);
         exe.root_module.addLibraryPath(b.path("deps/dll"));
         exe.root_module.addImport("win32", win32_module);
-        wio_module.addImport("win32", win32_module);
         exe.subsystem = .windows;
     } else {
         exe.root_module.addLibraryPath(b.path("deps/lib"));
@@ -1116,6 +1115,16 @@ pub fn build(b: *std.Build) !void {
         .optimize = .fast,
     });
 
+    const wio_pub_linux = b.dependency("wio", .{
+        .target = target,
+        .optimize = .fast,
+    }).module("wio");
+
+    const wio_pub_windows = b.dependency("wio", .{
+        .target = b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }),
+        .optimize = .fast,
+    }).module("wio");
+
     {
         // Steam build
         const steam_vdf_game_conts = @embedFile("build/steam/upload_4124360.vdf");
@@ -1156,7 +1165,7 @@ pub fn build(b: *std.Build) !void {
             .imports = &.{
                 .{ .name = "zaudio", .module = zaudio_module },
                 .{ .name = "options", .module = public_options_module },
-                .{ .name = "wio", .module = wio_module },
+                .{ .name = "wio", .module = wio_pub_linux },
                 .{ .name = "flags", .module = flags_module },
                 .{ .name = "zgl", .module = zgl_module },
                 .{ .name = "steam", .module = steam_module },
@@ -1184,7 +1193,7 @@ pub fn build(b: *std.Build) !void {
             .imports = &.{
                 .{ .name = "zaudio", .module = zaudio_module },
                 .{ .name = "options", .module = public_options_module },
-                .{ .name = "wio", .module = wio_module },
+                .{ .name = "wio", .module = wio_pub_windows },
                 .{ .name = "flags", .module = flags_module },
                 .{ .name = "zgl", .module = zgl_module },
                 .{ .name = "steam", .module = steam_module },
@@ -1256,7 +1265,7 @@ pub fn build(b: *std.Build) !void {
             .imports = &.{
                 .{ .name = "zaudio", .module = zaudio_module },
                 .{ .name = "options", .module = public_options_module },
-                .{ .name = "wio", .module = wio_module },
+                .{ .name = "wio", .module = wio_pub_linux },
                 .{ .name = "flags", .module = flags_module },
                 .{ .name = "zgl", .module = zgl_module },
                 .{ .name = "steam", .module = steam_module },
@@ -1284,7 +1293,7 @@ pub fn build(b: *std.Build) !void {
             .imports = &.{
                 .{ .name = "zaudio", .module = zaudio_module },
                 .{ .name = "options", .module = public_options_module },
-                .{ .name = "wio", .module = wio_module },
+                .{ .name = "wio", .module = wio_pub_windows },
                 .{ .name = "flags", .module = flags_module },
                 .{ .name = "zgl", .module = zgl_module },
                 .{ .name = "steam", .module = steam_module },
@@ -1354,7 +1363,7 @@ pub fn build(b: *std.Build) !void {
             .imports = &.{
                 .{ .name = "zaudio", .module = zaudio_module },
                 .{ .name = "options", .module = public_options_module },
-                .{ .name = "wio", .module = wio_module },
+                .{ .name = "wio", .module = wio_pub_linux },
                 .{ .name = "flags", .module = flags_module },
                 .{ .name = "zgl", .module = zgl_module },
                 .{ .name = "steam", .module = steam_module },
@@ -1381,7 +1390,7 @@ pub fn build(b: *std.Build) !void {
             .imports = &.{
                 .{ .name = "zaudio", .module = zaudio_module },
                 .{ .name = "options", .module = public_options_module },
-                .{ .name = "wio", .module = wio_module },
+                .{ .name = "wio", .module = wio_pub_windows },
                 .{ .name = "flags", .module = flags_module },
                 .{ .name = "zgl", .module = zgl_module },
                 .{ .name = "steam", .module = steam_module },
@@ -1452,7 +1461,7 @@ pub fn build(b: *std.Build) !void {
             .imports = &.{
                 .{ .name = "zaudio", .module = zaudio_module },
                 .{ .name = "options", .module = public_options_module },
-                .{ .name = "wio", .module = wio_module },
+                .{ .name = "wio", .module = wio_pub_linux },
                 .{ .name = "flags", .module = flags_module },
                 .{ .name = "zgl", .module = zgl_module },
                 .{ .name = "steam", .module = steam_module },
@@ -1479,7 +1488,7 @@ pub fn build(b: *std.Build) !void {
             .imports = &.{
                 .{ .name = "zaudio", .module = zaudio_module },
                 .{ .name = "options", .module = public_options_module },
-                .{ .name = "wio", .module = wio_module },
+                .{ .name = "wio", .module = wio_pub_windows },
                 .{ .name = "flags", .module = flags_module },
                 .{ .name = "zgl", .module = zgl_module },
                 .{ .name = "steam", .module = steam_module },
