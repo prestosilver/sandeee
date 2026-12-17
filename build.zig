@@ -819,6 +819,7 @@ pub fn build(b: *std.Build) !void {
         exe.root_module.addObjectFile(rc_file);
         exe.root_module.addLibraryPath(b.path("deps/dll"));
         exe.root_module.addImport("win32", win32_module);
+        wio_module.addImport("win32", win32_module);
         exe.subsystem = .windows;
     } else {
         exe.root_module.addLibraryPath(b.path("deps/lib"));
