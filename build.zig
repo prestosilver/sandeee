@@ -1118,11 +1118,13 @@ pub fn build(b: *std.Build) !void {
     const wio_pub_linux = b.dependency("wio", .{
         .target = target,
         .optimize = .fast,
+        .enable_opengl = true,
     }).module("wio");
 
     const wio_pub_windows = b.dependency("wio", .{
         .target = b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }),
         .optimize = .fast,
+        .enable_opengl = true,
     }).module("wio");
 
     {
