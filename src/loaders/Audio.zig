@@ -10,7 +10,7 @@ const log = util.log;
 
 const Self = @This();
 
-pub fn load(_: *const Self) !void {
+pub fn load(_: *const Self) loaders.Loader.LoaderError!void {
     try audio.Context.init();
 }
 

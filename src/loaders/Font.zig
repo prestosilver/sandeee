@@ -1,5 +1,6 @@
 const std = @import("std");
 
+const loaders = @import("../loaders.zig");
 const system = @import("../system.zig");
 const math = @import("../math.zig");
 const util = @import("../util.zig");
@@ -21,7 +22,7 @@ data: union(enum) {
 output: *Font,
 name: []const u8,
 
-pub fn load(self: *const Self) !void {
+pub fn load(self: *const Self) loaders.Loader.LoaderError!void {
     switch (self.data) {
         .path => |p| {
             const path = config.SettingManager.instance.get(p) orelse p;

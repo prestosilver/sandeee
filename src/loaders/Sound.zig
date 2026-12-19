@@ -1,5 +1,6 @@
 const std = @import("std");
 
+const loaders = @import("../loaders.zig");
 const util = @import("../util.zig");
 const system = @import("../system.zig");
 
@@ -18,7 +19,7 @@ output: *audio.Sound,
 
 const Self = @This();
 
-pub fn load(self: *const Self) !void {
+pub fn load(self: *const Self) loaders.Loader.LoaderError!void {
     switch (self.data) {
         .path => |config_path| {
             const path = config.SettingManager.instance.get(config_path) orelse config_path;

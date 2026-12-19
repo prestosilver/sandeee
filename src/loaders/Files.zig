@@ -1,5 +1,6 @@
 const std = @import("std");
 
+const loaders = @import("../loaders.zig");
 const util = @import("../util.zig");
 const system = @import("../system.zig");
 
@@ -12,7 +13,7 @@ pub const Self = @This();
 
 disk: []const u8,
 
-pub fn load(self: *const Self) !void {
+pub fn load(self: *const Self) loaders.Loader.LoaderError!void {
     files.Folder.init(self.disk) catch return error.OutOfMemory;
 }
 

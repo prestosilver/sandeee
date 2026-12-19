@@ -1,5 +1,6 @@
 const std = @import("std");
 
+const loaders = @import("../loaders.zig");
 const util = @import("../util.zig");
 
 const ShaderManager = util.ShaderManager;
@@ -12,7 +13,7 @@ const Self = @This();
 files: [2]Shader.ShaderFile,
 name: []const u8,
 
-pub fn load(self: *const Self) !void {
+pub fn load(self: *const Self) loaders.Loader.LoaderError!void {
     graphics.Context.makeCurrent();
     defer graphics.Context.makeNotCurrent();
 

@@ -13,8 +13,13 @@ const Self = @This();
 
 pub const LoaderError = std.mem.Allocator.Error ||
     util.Shader.ShaderError || std.Io.Cancelable || system.files.DiskError || error{
+    // Mail errors
     InvalidCharacter,
     Overflow,
+} || error{
+    // Graphics errors
+    UnsupportedContextOptions,
+    InvalidUtf8,
 };
 
 const Vtable = struct {
@@ -36,10 +41,10 @@ pub fn init(data: anytype) !Self {
     ptr.* = data;
 
     const gen = struct {
-        fn loadImpl(pointer: *const anyopaque) !void {
+        fn loadImpl(pointer: *const anyopaque) LoaderError!void {
             const self: *const Ptr = @ptrCast(@alignCast(pointer));
 
-            return @call(.always_inline, ptr_info.pointer.child.load, .{self});
+            return try @call(.always_inline, ptr_info.pointer.child.load, .{self});
         }
 
         fn unloadImpl(pointer: *const anyopaque) void {

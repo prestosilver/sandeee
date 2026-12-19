@@ -1,5 +1,6 @@
 const std = @import("std");
 
+const loaders = @import("../loaders.zig");
 const system = @import("../system.zig");
 const util = @import("../util.zig");
 const data = @import("../data.zig");
@@ -14,7 +15,7 @@ const Self = @This();
 
 folder: []const u8,
 
-pub fn load(self: *const Self) !void {
+pub fn load(self: *const Self) loaders.Loader.LoaderError!void {
     try mail.EmailManager.init();
 
     try mail.EmailManager.instance.loadFromFolder(self.folder);

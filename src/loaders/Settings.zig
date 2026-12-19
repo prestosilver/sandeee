@@ -1,5 +1,6 @@
 const std = @import("std");
 
+const loaders = @import("../loaders.zig");
 const system = @import("../system.zig");
 const util = @import("../util.zig");
 
@@ -13,7 +14,7 @@ const Self = @This();
 
 path: []const u8,
 
-pub fn load(self: *const Self) !void {
+pub fn load(self: *const Self) loaders.Loader.LoaderError!void {
     config.SettingManager.instance = .{};
 
     const root = try files.FolderLink.resolve(.root);

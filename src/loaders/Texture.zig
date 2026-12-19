@@ -1,7 +1,6 @@
 const std = @import("std");
 
 const loaders = @import("../loaders.zig");
-
 const util = @import("../util.zig");
 const system = @import("../system.zig");
 
@@ -22,7 +21,7 @@ data: union(enum) {
     data: []const u8,
 },
 
-pub fn load(self: *const Self) !void {
+pub fn load(self: *const Self) loaders.Loader.LoaderError!void {
     var loaded_tex = Texture.init();
 
     switch (self.data) {

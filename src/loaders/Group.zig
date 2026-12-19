@@ -1,6 +1,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 
+const loaders = @import("../loaders.zig");
 const util = @import("../util.zig");
 
 const Self = @This();
@@ -11,7 +12,7 @@ else
     .fromMilliseconds(100),
 name: []const u8,
 
-pub fn load(self: *const Self) !void {
+pub fn load(self: *const Self) loaders.Loader.LoaderError!void {
     try std.Io.sleep(util.io, self.sleep, .awake);
 }
 
