@@ -15,10 +15,10 @@ const popups = windows.popups;
 const Rect = math.Rect;
 
 const TextureManager = util.TextureManager;
+const Graphics = util.Graphics;
 const Texture = util.Texture;
 const Shader = util.Shader;
 const allocator = util.allocator;
-const graphics = util.graphics;
 const storage = util.storage;
 const log = util.log;
 
@@ -50,8 +50,8 @@ pub const errorData = struct {
     pub fn ok(_: *align(@alignOf(Eln)) const anyopaque) anyerror!void {}
 };
 
-pub fn run(self: *const Eln, shell_instance: *Shell) !void {
-    shell_instance.runBg(self.launches) catch |err| {
+pub fn run(self: *const Eln, shell: *Shell) !void {
+    shell.runBg(self.launches) catch |err| {
         const message = try allocator.print("Couldnt not launch the VM.\n    {s}", .{@errorName(err)});
 
         const adds = try allocator.create(popups.confirm.PopupConfirm);
@@ -66,10 +66,11 @@ pub fn run(self: *const Eln, shell_instance: *Shell) !void {
             .popup = .atlas("win", .{
                 .title = "Error",
                 .source = .{ .w = 1, .h = 1 },
-                .pos = Rect.initCentered(.{
-                    .w = graphics.Context.instance.size.w,
-                    .h = graphics.Context.instance.size.h,
-                }, 350, 125),
+                .pos = Rect.initCentered(
+                    .fromSizeVec(Graphics.getSize(), .{}),
+                    350,
+                    125,
+                ),
                 .contents = .init(adds),
             }),
         });

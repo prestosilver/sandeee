@@ -21,13 +21,13 @@ const Rect = math.Rect;
 const Window = drawers.Window;
 const Popup = drawers.Popup;
 
+const Graphics = util.Graphics;
 const Texture = util.Texture;
 const Shader = util.Shader;
 const Font = util.Font;
 const Eln = util.Eln;
 const Url = util.Url;
 const allocator = util.allocator;
-const graphics = util.graphics;
 const log = util.log;
 
 const Opener = system.Opener;
@@ -202,7 +202,7 @@ fn runFileInFolder(self: *Shell, root: files.FolderLink, cmd: []const u8, param:
         };
     }
 
-    const open_cmd = try Opener.instance.openFile(cmd);
+    const open_cmd = try Opener.openFile(cmd);
     const new_cmd = try std.mem.concat(allocator, u8, &.{
         open_cmd,
         " ",
@@ -256,7 +256,7 @@ fn todo(name: []const u8) struct { []const u8, ShellCommand } {
 
 pub fn getVMResult(self: *Shell) !?Result {
     if (self.vm) |vm_handle| {
-        const data = try Vm.Manager.instance.getOutput(vm_handle);
+        const data = try Vm.Manager.getOutput(vm_handle);
         defer data.deinit();
 
         if (data.done) self.vm = null;
@@ -272,7 +272,7 @@ pub fn getVMResult(self: *Shell) !?Result {
 
 pub fn appendVMIn(self: *Shell, char: u8) !void {
     if (self.vm) |vm_handle| {
-        try Vm.Manager.instance.appendInputSlice(vm_handle, &.{char});
+        try Vm.Manager.appendInputSlice(vm_handle, &.{char});
     }
 }
 
@@ -291,7 +291,7 @@ fn runAsm(self: *Shell, root: files.FolderLink, cmd: []const u8, params: *Params
 
             const ops = cont[4..];
 
-            self.vm = try Vm.Manager.instance.spawn(self.root, params.buffer, ops);
+            self.vm = try Vm.Manager.spawn(self.root, params.buffer, ops);
 
             return .{};
         }
@@ -493,12 +493,11 @@ pub const window_commands = .{
                     .popup = .atlas("win", .{
                         .title = "Quit SandEEE",
                         .source = .{ .w = 0, .h = 0 },
-                        .pos = .initCentered(.{
-                            .x = 0,
-                            .y = 0,
-                            .w = graphics.Context.instance.size.w,
-                            .h = graphics.Context.instance.size.h,
-                        }, 350, 125),
+                        .pos = Rect.initCentered(
+                            .fromSizeVec(Graphics.getSize(), .{}),
+                            350,
+                            125,
+                        ),
                         .contents = .init(adds),
                     }),
                 });
@@ -600,7 +599,7 @@ pub fn run(self: *Shell, params: []const u8) ShellError!Result {
 
 pub fn deinit(self: *Shell) void {
     if (self.vm) |vm_handle| {
-        Vm.Manager.instance.destroy(vm_handle);
+        Vm.Manager.destroy(vm_handle);
         self.vm = null;
     }
 }

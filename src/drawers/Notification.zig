@@ -13,12 +13,13 @@ const Vec3 = math.Vec3;
 const Rect = math.Rect;
 
 const ShaderManager = util.ShaderManager;
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const VertArray = util.VertArray;
+const Graphics = util.Graphics;
 const Shader = util.Shader;
 const Font = util.Font;
 const allocator = util.allocator;
-const graphics = util.graphics;
 
 const TOTAL_SPRITES: f32 = 1;
 const TEX_SIZE: f32 = 32;
@@ -36,7 +37,7 @@ pub const NotificationData = struct {
     }
 
     pub fn getVerts(_: *const NotificationData, pos: Vec3) !VertArray {
-        const target2d = graphics.Context.instance.size.toVec2().sub(.{ .x = 260, .y = 100 + 80 * pos.x });
+        const target2d = Graphics.getSize().toVec2().sub(.{ .x = 260, .y = 100 + 80 * pos.x });
 
         var result = try VertArray.init(9 * 6);
 
@@ -59,8 +60,10 @@ pub const NotificationData = struct {
         return result;
     }
 
-    pub fn drawContents(self: *NotificationData, font: *Font, idx: usize) !void {
-        const desk_size = graphics.Context.instance.size;
+    pub fn drawContents(self: *NotificationData, idx: usize) !void {
+        const desk_size = Graphics.getSize();
+
+        const font = FontManager.get("main").?;
         const shader = ShaderManager.get("base").?;
 
         if (self.icon) |*icon| {

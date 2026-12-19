@@ -12,7 +12,7 @@ const Mat4 = math.Mat4;
 const Size = math.Size;
 const Color = math.Color;
 
-const graphics = util.graphics;
+const Graphics = util.Graphics;
 const allocator = util.allocator;
 const log = util.log;
 
@@ -39,8 +39,8 @@ pub inline fn setPixel(self: *const Texture, x: i32, y: i32, color: [4]u8) void 
 }
 
 pub fn upload(self: *Texture) !void {
-    graphics.Context.makeCurrent();
-    defer graphics.Context.makeNotCurrent();
+    Graphics.lock();
+    defer Graphics.unlock();
 
     if (self.tex == .invalid) {
         self.tex = zgl.genTexture();

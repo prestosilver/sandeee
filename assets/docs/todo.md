@@ -52,6 +52,7 @@ These are tasks that dont fix existing behaviour, but improve accessibility for 
 - [X] Recheck changelog items
 - [X] Separate build for demo bc different appids!
 - [X] Auto fix capitalization in changelog gen
+- [X] Crash on settings reload, need reinit hashmap
 - [ ] Remove pseudo files
   - [ ] Add new syscalls
   - [ ] Copy old system behaviour to new

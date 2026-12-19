@@ -26,7 +26,7 @@ pub const WallData = struct {
         zoom,
     };
 
-    dims: *Size,
+    dims: *const Size,
     mode: Mode = .center,
 
     pub fn getVerts(self: *const WallData, _: Vec3) !VertArray {

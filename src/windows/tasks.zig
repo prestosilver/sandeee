@@ -21,6 +21,7 @@ const Color = math.Color;
 
 const TextureManager = util.TextureManager;
 const ShaderManager = util.ShaderManager;
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const HttpClient = util.HttpClient;
 const Texture = util.Texture;
@@ -68,7 +69,9 @@ pub const TasksData = struct {
         try SpriteBatch.global.draw(Sprite, &self.scroll_sprites[3], self.shader, .{ .x = bnds.x + bnds.w - 18, .y = (bnds.h - (20 * 2) - 30 + 4) * scroll_pc + bnds.y + 20 - 2 });
     }
 
-    pub fn draw(self: *Self, bnds: *Rect, font: *Font, _: *Window.Data.WindowContents.WindowProps) !void {
+    pub fn draw(self: *Self, bnds: *Rect, _: *Window.Data.WindowContents.WindowProps) !void {
+        const font = FontManager.get("main").?;
+
         self.panel[0].data.size.w = 350;
         self.panel[0].data.size.h = 282;
         self.panel[1].data.size.w = 346;
@@ -170,7 +173,7 @@ pub const TasksData = struct {
 
         allocator.free(self.stats);
 
-        self.stats = try Vm.Manager.instance.getStats();
+        self.stats = try Vm.Manager.getStats();
 
         std.mem.copyForwards(f32, self.vm_graph.data.data[0 .. self.vm_graph.data.data.len - 1], self.vm_graph.data.data[1..]);
         std.mem.copyForwards(f32, self.render_graph.data.data[0 .. self.render_graph.data.data.len - 1], self.render_graph.data.data[1..]);
@@ -231,7 +234,7 @@ pub fn init() !Window.Data.WindowContents {
             }),
         },
         .shader = ShaderManager.get("base").?,
-        .stats = try Vm.Manager.instance.getStats(),
+        .stats = try Vm.Manager.getStats(),
         .render_graph = .atlas("white", .{
             .size = .{ .w = 100, .h = 100 },
             .data = try allocator.dupe(f32, &@as([20]f32, @splat(0.0))),

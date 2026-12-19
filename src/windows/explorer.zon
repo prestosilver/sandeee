@@ -49,5 +49,15 @@
                 },
             },
         },
+        .scroll = .{
+            .kind = "Scroll",
+            .vbar_always = true,
+
+            .children = .{
+                .list = .{
+                    .kind = "List",
+                },
+            },
+        },
     },
 }

@@ -23,6 +23,7 @@ const Color = math.Color;
 const popups = windows.popups;
 
 const ShaderManager = util.ShaderManager;
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const Texture = util.Texture;
 const Shader = util.Shader;
@@ -31,7 +32,7 @@ const allocator = util.allocator;
 const log = util.log;
 
 const Vm = system.Vm;
-const mail = system.mail;
+const Mail = system.Mail;
 const files = system.files;
 
 const EventManager = events.EventManager;
@@ -45,8 +46,6 @@ pub var notif: Sprite = undefined;
 
 const EmailData = struct {
     const Self = @This();
-
-    const LoginInput = enum { username, password };
 
     ui_data: ui.Context.Wrapper(@import("email.zon")) = undefined,
 
@@ -63,18 +62,16 @@ const EmailData = struct {
 
     scroll_top: bool = false,
     box: usize = 0,
-    viewing: ?*mail.EmailManager.Email = null,
-    selected: ?*mail.EmailManager.Email = null,
+    viewing: ?*Mail.Email = null,
+    selected: ?*Mail.Email = null,
     offset: *f32 = undefined,
     rowsize: f32 = 0,
     bnds: Rect = .{ .w = 0, .h = 0 },
 
     login: ?[]const u8 = null,
 
-    pub fn draw(self: *Self, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
+    pub fn draw(self: *Self, bnds: *Rect, props: *Window.Data.WindowContents.WindowProps) !void {
         self.bnds = bnds.*;
-
-        self.ui_data.context.font = font;
 
         props.clear_color = .gray(0.75);
 
@@ -425,7 +422,7 @@ const EmailData = struct {
                 }
 
                 if (good) {
-                    try mail.EmailManager.instance.setEmailComplete(selected);
+                    try Mail.setEmailComplete(selected);
                 }
 
                 // var iter = std.mem.split(u8, selected.condition.Submit.req, ";");
@@ -612,7 +609,7 @@ pub fn init() !Window.Data.WindowContents {
     self.ui_data.init(
         &SpriteBatch.global,
         ShaderManager.get("base").?,
-        undefined,
+        FontManager.get("main").?,
         ShaderManager.get("font").?,
         .{ .x = 600, .y = 350 },
     );

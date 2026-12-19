@@ -4,13 +4,13 @@ const loaders = @import("../loaders.zig");
 const util = @import("../util.zig");
 const system = @import("../system.zig");
 
-const config = system.config;
+const Config = system.Config;
 
 const Texture = util.Texture;
 const Shader = util.Shader;
 
 const TextureManager = util.TextureManager;
-const graphics = util.graphics;
+const Graphics = util.Graphics;
 const log = util.log;
 
 const Self = @This();
@@ -26,7 +26,7 @@ pub fn load(self: *const Self) loaders.Loader.LoaderError!void {
 
     switch (self.data) {
         .path => |in_path| {
-            const path = config.SettingManager.instance.get(in_path) orelse
+            const path = Config.get(in_path) orelse
                 in_path;
 
             if (loaded_tex.loadFile(path)) {
@@ -47,8 +47,8 @@ pub fn load(self: *const Self) loaders.Loader.LoaderError!void {
 }
 
 pub fn unload(self: *const Self) void {
-    graphics.Context.makeCurrent();
-    defer graphics.Context.makeNotCurrent();
+    Graphics.lock();
+    defer Graphics.unlock();
 
     TextureManager.remove(self.name);
 }

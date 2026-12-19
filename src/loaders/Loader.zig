@@ -30,7 +30,7 @@ const Vtable = struct {
 ptr: *const anyopaque,
 vtable: *const Vtable,
 loaded: bool = false,
-deps: std.array_list.Managed(*Self) = .init(allocator),
+deps: std.ArrayList(*Self) = .empty,
 name: []const u8,
 
 pub fn init(data: anytype) !Self {
@@ -69,7 +69,7 @@ pub fn init(data: anytype) !Self {
 }
 
 pub fn require(self: *Self, other: *Self) !void {
-    try self.deps.append(other);
+    try self.deps.append(allocator, other);
 }
 
 pub fn load(self: *Self, prog: *f32, start: f32, total: f32) !Unloader {
@@ -97,19 +97,19 @@ pub fn load(self: *Self, prog: *f32, start: f32, total: f32) !Unloader {
 
     prog.* = total;
 
-    self.deps.clearAndFree();
+    self.deps.clearAndFree(allocator);
 
     return result;
 }
 
 pub const Unloader = struct {
-    deps: std.array_list.Managed(Unloader) = .init(allocator),
+    deps: std.ArrayList(Unloader) = .empty,
     vtable: *const Vtable,
     ptr: *const anyopaque,
     name: []const u8,
 
     pub fn add(self: *Unloader, other: Unloader) !void {
-        try self.deps.append(other);
+        try self.deps.append(allocator, other);
     }
 
     pub fn run(self: *Unloader) void {
@@ -121,6 +121,6 @@ pub const Unloader = struct {
         while (iter.nextPtr()) |dep|
             dep.run();
 
-        self.deps.clearAndFree();
+        self.deps.clearAndFree(allocator);
     }
 };

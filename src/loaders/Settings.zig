@@ -5,7 +5,7 @@ const system = @import("../system.zig");
 const util = @import("../util.zig");
 
 const Opener = system.Opener;
-const config = system.config;
+const Config = system.Config;
 const files = system.files;
 
 const log = util.log;
@@ -15,7 +15,7 @@ const Self = @This();
 path: []const u8,
 
 pub fn load(self: *const Self) loaders.Loader.LoaderError!void {
-    config.SettingManager.instance = .{};
+    Config.init();
 
     const root = try files.FolderLink.resolve(.root);
 
@@ -35,17 +35,17 @@ pub fn load(self: *const Self) loaders.Loader.LoaderError!void {
         const tvalue = std.mem.trim(u8, value, " ");
 
         if (tvalue.len > 1 and tvalue[0] == '"' and tvalue[tvalue.len - 1] == '"') {
-            try config.SettingManager.instance.set(tkey, tvalue[1 .. tvalue.len - 1]);
+            try Config.set(tkey, tvalue[1 .. tvalue.len - 1]);
         }
     }
 
-    try Opener.instance.setup();
+    try Opener.init();
     try files.Folder.setupExtr();
 }
 
 pub fn unload(_: *const Self) void {
-    config.SettingManager.deinit();
-    Opener.instance.deinit();
+    Config.deinit();
+    Opener.deinit();
 }
 
 pub fn format(self: Self, writer: anytype) !void {

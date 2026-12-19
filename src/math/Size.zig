@@ -51,6 +51,20 @@ pub fn mul(a: Size, b: f32) Size {
     };
 }
 
+pub fn add(a: Size, b: Size) Size {
+    return .{
+        .w = a.w + b.w,
+        .h = a.h + b.h,
+    };
+}
+
+pub fn sub(a: Size, b: Size) Size {
+    return .{
+        .w = a.w - b.w,
+        .h = a.h - b.h,
+    };
+}
+
 pub fn format(self: Size, writer: anytype) !void {
     try writer.print("{}x{}", .{ self.w, self.h });
 }

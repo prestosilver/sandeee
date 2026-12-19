@@ -1,5 +1,5 @@
 const std = @import("std");
-const mail = @import("sandeee").system.mail;
+const Mail = @import("sandeee").system.Mail;
 const util = @import("sandeee").util;
 
 var mail_lock = std.Thread.Mutex{};
@@ -14,15 +14,15 @@ pub fn main(init: std.process.Init) !void {
 
     const output_file = args.next() orelse return error.MissingOutputFile;
 
-    try mail.EmailManager.init();
-    defer mail.EmailManager.instance.deinit();
+    try Mail.init();
+    defer Mail.deinit();
 
     while (args.next()) |kind| {
         if (std.mem.eql(u8, kind, "--file")) {
             const file_path = args.next() orelse return error.MissingFile;
             var f = try std.Io.Dir.cwd().openFile(init.io, file_path, .{});
             defer f.close(init.io);
-            try mail.EmailManager.instance.append(try mail.EmailManager.Email.parseTxt(f));
+            try Mail.append(try Mail.Email.parseTxt(f));
         } else if (std.mem.eql(u8, kind, "--dir")) {
             const mail_path = args.next() orelse return error.MissingDir;
 
@@ -35,7 +35,7 @@ pub fn main(init: std.process.Init) !void {
                     .file => {
                         var f = try root.openFile(init.io, file.path, .{});
                         defer f.close(init.io);
-                        try mail.EmailManager.instance.append(try mail.EmailManager.Email.parseTxt(f));
+                        try Mail.append(try Mail.Email.parseTxt(f));
                     },
                     else => {},
                 }
@@ -46,7 +46,7 @@ pub fn main(init: std.process.Init) !void {
         }
     }
 
-    const appends = try mail.EmailManager.instance.exportData();
+    const appends = try Mail.exportData();
 
     var file = try std.Io.Dir.cwd().createFile(init.io, output_file, .{});
     defer file.close(init.io);

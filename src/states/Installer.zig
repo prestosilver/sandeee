@@ -14,12 +14,13 @@ const math = @import("../math.zig");
 const Sprite = drawers.Sprite;
 
 const ShaderManager = util.ShaderManager;
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const Shader = util.Shader;
+const Audio = util.Audio;
 const Font = util.Font;
 const allocator = util.allocator;
-const graphics = util.graphics;
-const audio = util.audio;
+const Graphics = util.Graphics;
 
 const Color = math.Color;
 const Size = math.Size;
@@ -48,9 +49,8 @@ const SETTINGS = [_][3][]const u8{
 
 const MAX_VALUE_LEN = 16;
 
-face: *Font,
 load_sprite: Sprite,
-select_sound: *audio.Sound,
+select_sound: *Audio.Sound,
 
 setting_values: [SETTINGS.len]std.ArrayList(u8) = undefined,
 setting_buffers: [SETTINGS.len][MAX_VALUE_LEN]u8 = undefined,
@@ -79,7 +79,7 @@ pub fn keychar(self: *GSInstaller, char_string: []const u8, _: wio.Modifiers) !v
 }
 
 pub fn setup(self: *GSInstaller) !void {
-    graphics.Context.instance.color = .{ .r = 0, .g = 0, .b = 0.5 };
+    Graphics.setClearColor(.{ .r = 0, .g = 0, .b = 0.5 });
 
     self.disk_name = .initBuffer(&self.disk_buffer);
     for (&self.setting_values, &self.setting_buffers) |*value, *buffer|
@@ -121,24 +121,25 @@ pub fn draw(self: *GSInstaller, size: Size) !void {
     var y: f32 = 100 - self.offset;
     defer self.offset = @max(@as(f32, 0), (y + self.offset) - (size.h - 100));
 
+    const font = FontManager.get("bios").?;
     const shader = ShaderManager.get("base").?;
 
     const title_text = "BootEEE Installer v_" ++ strings.BOOTEEE_VERSION_TEXT;
-    try self.face.draw(.{
+    try font.draw(.{
         .text = title_text,
         .pos = .{ .x = 100, .y = y },
         .color = .{ .r = 1, .b = 1, .g = 1 },
     });
-    y += self.face.size * 2;
+    y += font.size * 2;
 
-    try self.face.draw(.{
+    try font.draw(.{
         .text = "Please Enter new disk name:",
         .pos = .{ .x = 100, .y = y },
         .color = .{ .r = 1, .b = 1, .g = 1 },
     });
-    y += self.face.size * 1;
+    y += font.size * 1;
 
-    try self.face.draw(.{
+    try font.draw(.{
         .text = self.disk_name.items,
         .pos = .{ .x = 100, .y = y },
         .color = .{ .r = 1, .b = 1, .g = 1 },
@@ -146,7 +147,7 @@ pub fn draw(self: *GSInstaller, size: Size) !void {
 
     if (@backingInt(self.status) < @backingInt(Status.settings)) return;
 
-    y += self.face.size * 2;
+    y += font.size * 2;
     for (0..self.setting_id + 1) |idx| {
         if (idx > SETTINGS.len) return;
         const text = try allocator.print("{s}?\n  [Def: {s}] {s}", .{
@@ -156,28 +157,28 @@ pub fn draw(self: *GSInstaller, size: Size) !void {
         });
         defer allocator.free(text);
 
-        try self.face.draw(.{
+        try font.draw(.{
             .text = text,
             .pos = .{ .x = 100, .y = y },
-            .wrap = graphics.Context.instance.size.w - 200,
+            .wrap = Graphics.getSize().w - 200,
             .color = .{ .r = 1, .b = 1, .g = 1 },
         });
 
-        y += self.face.sizeText(.{
+        y += font.sizeText(.{
             .text = text,
-            .wrap = graphics.Context.instance.size.w - 200,
+            .wrap = Graphics.getSize().w - 200,
         }).h;
     }
 
     if (@backingInt(self.status) < @backingInt(Status.installing)) return;
 
-    y += self.face.size * 2;
-    try self.face.draw(.{
+    y += font.size * 2;
+    try font.draw(.{
         .text = "Installing...",
         .pos = .{ .x = 100, .y = y },
         .color = .{ .r = 1, .b = 1, .g = 1 },
     });
-    y += self.face.size * 2;
+    y += font.size * 2;
 
     self.load_sprite.data.size.w = (size.w - 200);
     if (self.status == .installing) self.load_sprite.data.size.w *= 1 - self.timer;
@@ -185,18 +186,18 @@ pub fn draw(self: *GSInstaller, size: Size) !void {
 
     if (@backingInt(self.status) < @backingInt(Status.done)) return;
 
-    y += self.face.size * 2;
-    try self.face.draw(.{
+    y += font.size * 2;
+    try font.draw(.{
         .text = "Done!",
         .pos = .{ .x = 100, .y = y },
         .color = .{ .r = 1, .b = 1, .g = 1 },
     });
-    y += self.face.size * 1;
+    y += font.size * 1;
 
     const reboot_text = try allocator.print("Rebooting in {}", .{@as(u32, @intFromFloat(0.5 + self.timer))});
     defer allocator.free(reboot_text);
 
-    try self.face.draw(.{
+    try font.draw(.{
         .text = reboot_text,
         .pos = .{ .x = 100, .y = y },
         .color = .{ .r = 1, .b = 1, .g = 1 },

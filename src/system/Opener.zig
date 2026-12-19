@@ -19,42 +19,38 @@ const OpenError = error{
     CommandNotFound,
 };
 
-const Self = @This();
-pub var instance: Self = .{};
+const Opener = @This();
 
 const OpenerEntry = struct {
     cmd: []const u8,
     icon: ?[]const u8,
 };
 
-types: std.StringHashMap(OpenerEntry) = .init(allocator),
-cont: []const u8 = &.{},
+var types: std.StringHashMap(OpenerEntry) = .init(allocator);
 
-pub fn setup(self: *Self) !void {
+pub fn init() !void {
     const root = try files.FolderLink.resolve(.root);
     const file = try root.getFile("/conf/opener.cfg");
 
-    const cont = try file.read(null);
-    var lines = std.mem.splitScalar(u8, cont, '\n');
+    const file_cont = try file.read(null);
+    var lines = std.mem.splitScalar(u8, file_cont, '\n');
 
     while (lines.next()) |line| {
         const space_idx = std.mem.indexOf(u8, line, " ") orelse continue;
         const line_ext = line[0..space_idx];
 
-        try self.types.put(line_ext, .{
+        try types.put(line_ext, .{
             .cmd = line[space_idx + 1 ..],
             .icon = null,
         });
     }
-
-    self.cont = cont;
 }
 
-pub fn openFile(self: *Self, path: []const u8) ![]const u8 {
+pub fn openFile(path: []const u8) ![]const u8 {
     var back = std.mem.splitBackwardsScalar(u8, path, '.');
     const ext = back.first();
 
-    return if (self.types.get(ext)) |runs|
+    return if (types.get(ext)) |runs|
         runs.cmd
     else blk: {
         log.warn("No opener for extension '{s}'", .{ext});
@@ -63,16 +59,16 @@ pub fn openFile(self: *Self, path: []const u8) ![]const u8 {
     };
 }
 
-pub fn getIcon(self: *Self, path: []const u8) ?[]const u8 {
+pub fn getIcon(path: []const u8) ?[]const u8 {
     var back = std.mem.splitBackwardsScalar(u8, path, '.');
     const ext = back.first();
 
-    return if (self.types.get(ext)) |runs|
+    return if (types.get(ext)) |runs|
         runs.icon
     else
         null;
 }
 
-pub fn deinit(self: *Self) void {
-    self.types.clearAndFree();
+pub fn deinit() void {
+    types.clearAndFree();
 }

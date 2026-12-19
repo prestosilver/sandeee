@@ -25,14 +25,14 @@ const SpriteBatch = util.SpriteBatch;
 const Texture = util.Texture;
 const Shader = util.Shader;
 const allocator = util.allocator;
-const audio = util.audio;
+const Audio = util.Audio;
 const log = util.log;
 
 pub const play = struct {
     pub fn write(data: []const u8, _: ?*Vm) !void {
         if (data.len == 0) return;
 
-        const snd = try audio.Sound.init(audio.instance, data);
+        const snd = try Audio.Sound.init(data);
         //defer snd.deinit();
 
         try snd.play();

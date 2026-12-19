@@ -25,17 +25,18 @@ const Color = math.Color;
 
 const TextureManager = util.TextureManager;
 const ShaderManager = util.ShaderManager;
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const HttpClient = util.HttpClient;
+const Graphics = util.Graphics;
 const Texture = util.Texture;
 const Shader = util.Shader;
 const Font = util.Font;
 const Url = util.Url;
 const allocator = util.allocator;
-const graphics = util.graphics;
 const log = util.log;
 
-const config = system.config;
+const Config = system.Config;
 const files = system.files;
 
 const EventManager = events.EventManager;
@@ -557,12 +558,12 @@ pub const WebData = struct {
         defer allocator.free(fconts);
 
         var iter = std.mem.splitScalar(u8, fconts, '\n');
-        var current_style: *Style = self.styles.getPtr("") orelse unreachable;
+        var current_style: *Style = self.styles.getPtr("").?;
 
         while (iter.next()) |full_line| {
             if (std.mem.startsWith(u8, full_line, "#")) {
                 try self.styles.put(try allocator.dupe(u8, full_line[1..]), .{});
-                current_style = self.styles.getPtr(full_line[1..]) orelse unreachable;
+                current_style = self.styles.getPtr(full_line[1..]).?;
 
                 continue;
             }
@@ -681,8 +682,10 @@ pub const WebData = struct {
         allocator.destroy(conts);
     }
 
-    pub fn draw(self: *Self, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
+    pub fn draw(self: *Self, bnds: *Rect, props: *Window.Data.WindowContents.WindowProps) !void {
         self.bnds = bnds.*;
+
+        const font = FontManager.get("main").?;
 
         if (props.scroll == null) {
             props.scroll = .{
@@ -747,7 +750,7 @@ pub const WebData = struct {
                 var style: Style = self.styles.get("") orelse .{};
 
                 if (line.len > 1 and line[0] == ':' and std.mem.containsAtLeast(u8, line, 2, ":")) {
-                    const end_idx = (std.mem.indexOf(u8, line[1..], ":") orelse unreachable) + 1;
+                    const end_idx = (std.mem.indexOf(u8, line[1..], ":").?) + 1;
                     const style_name = line[1..end_idx];
 
                     if (self.styles.get(style_name)) |style_data| {
@@ -1148,7 +1151,7 @@ pub const WebData = struct {
     }
 };
 
-pub fn renderFrame(path: []const u8, shader: *Shader, font: *Font) ![640 * 480]u32 {
+pub fn renderFrame(path: []const u8, shader: *Shader) ![640 * 480]u32 {
     var result: [640 * 480]u32 = undefined;
     // TODO: default image
     @memset(&result, 0xFF0000FF); // fill with white
@@ -1234,7 +1237,7 @@ pub fn renderFrame(path: []const u8, shader: *Shader, font: *Font) ![640 * 480]u
         var bounds: Rect = .{ .x = 0, .y = 0, .w = 640, .h = 480 };
         self.bnds = bounds;
 
-        self.draw(&bounds, font, &props) catch |err| {
+        self.draw(&bounds, FontManager.getFont("main"), &props) catch |err| {
             log.err("Failed to render frame {s}", .{@errorName(err)});
             return result;
         };
@@ -1251,19 +1254,19 @@ pub fn renderFrame(path: []const u8, shader: *Shader, font: *Font) ![640 * 480]u
             log.err("Failed to blit frame {s}", .{@errorName(err)});
             return result;
         };
-        self.draw(&bounds, font, &props) catch |err| {
+        self.draw(&bounds, &props) catch |err| {
             log.err("Failed to render frame {s}", .{@errorName(err)});
             return result;
         };
     }
 
     {
-        graphics.Context.makeCurrent();
-        defer graphics.Context.makeNotCurrent();
+        Graphics.lock();
+        defer Graphics.unlock();
 
-        const size = graphics.Context.instance.size;
-        defer graphics.Context.resize(@intFromFloat(size.w), @intFromFloat(size.h));
-        graphics.Context.resize(640, 480);
+        const size = Graphics.getSize();
+        defer Graphics.resize(@intFromFloat(size.w), @intFromFloat(size.h));
+        Graphics.resize(640, 480);
 
         SpriteBatch.global.render() catch |err| {
             log.err("Failed to blit frame {s}", .{@errorName(err)});
@@ -1282,7 +1285,7 @@ pub fn renderFrame(path: []const u8, shader: *Shader, font: *Font) ![640 * 480]u
 pub fn init() !Window.Data.WindowContents {
     const self = try allocator.create(WebData);
 
-    log.debug("Opening homepage {s}", .{config.SettingManager.instance.get("web_home") orelse "@sandeee.prestosilver.info:/index.edf"});
+    log.debug("Opening homepage {s}", .{Config.get("web_home") orelse "@sandeee.prestosilver.info:/index.edf"});
 
     self.* = .{
         .highlight = .atlas("ui", .{
@@ -1317,7 +1320,7 @@ pub fn init() !Window.Data.WindowContents {
                 .size = .{ .w = 32, .h = 32 },
             }),
         },
-        .path = Url.parse(config.SettingManager.instance.get("web_home") orelse "@sandeee.prestosilver.info:/index.edf") catch
+        .path = Url.parse(Config.get("web_home") orelse "@sandeee.prestosilver.info:/index.edf") catch
             try Url.parse("@sandeee.prestosilver.info:/index.edf"),
         .conts_value = null,
         .shader = ShaderManager.get("base").?,

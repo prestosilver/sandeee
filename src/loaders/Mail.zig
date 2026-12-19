@@ -5,7 +5,7 @@ const system = @import("../system.zig");
 const util = @import("../util.zig");
 const data = @import("../data.zig");
 
-const mail = system.mail;
+const Mail = system.Mail;
 
 const log = util.log;
 
@@ -16,18 +16,18 @@ const Self = @This();
 folder: []const u8,
 
 pub fn load(self: *const Self) loaders.Loader.LoaderError!void {
-    try mail.EmailManager.init();
+    try Mail.init();
 
-    try mail.EmailManager.instance.loadFromFolder(self.folder);
+    try Mail.loadFromFolder(self.folder);
 
-    mail.EmailManager.instance.loadStateFile(strings.EMAIL_DATA_PATH) catch {};
+    Mail.loadStateFile(strings.EMAIL_DATA_PATH) catch {};
 }
 
 pub fn unload(_: *const Self) void {
     // save email data
-    mail.EmailManager.instance.saveStateFile(strings.EMAIL_DATA_PATH) catch |err|
+    Mail.saveStateFile(strings.EMAIL_DATA_PATH) catch |err|
         log.err("Email progress save failed {}", .{err});
-    mail.EmailManager.instance.deinit();
+    Mail.deinit();
 }
 
 pub fn format(self: Self, writer: anytype) !void {

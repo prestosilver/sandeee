@@ -63,6 +63,15 @@ pub fn size(self: Rect) Size {
     return .{ .w = self.w, .h = self.h };
 }
 
+pub fn fromSizeVec(size_value: Size, pos: Vec2) Rect {
+    return .{
+        .x = pos.x,
+        .y = pos.y,
+        .w = size_value.w,
+        .h = size_value.h,
+    };
+}
+
 pub fn round(self: Rect) Rect {
     return .{
         .x = @floor(self.x),

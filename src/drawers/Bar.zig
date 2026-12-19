@@ -14,6 +14,7 @@ const Vec3 = math.Vec3;
 const Rect = math.Rect;
 
 const ShaderManager = util.ShaderManager;
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const VertArray = util.VertArray;
 const Texture = util.Texture;
@@ -25,7 +26,7 @@ const graphics = util.Graphics;
 
 const Shell = system.Shell;
 const files = system.files;
-const config = system.config;
+const Config = system.Config;
 
 const EventManager = events.EventManager;
 const window_events = events.windows;
@@ -41,15 +42,16 @@ const ICON_SIZE = 64;
 const ICON_SPACE = 3;
 
 pub const BarData = struct {
-    screendims: *Size,
+    screendims: *const Size,
     height: f32,
     btn_active: bool = false,
     btns: i32 = 0,
     shell: Shell,
 
-    pub fn drawName(self: *BarData, logoSprite: *Sprite, font: *Font, window_list: *std.array_list.Managed(*Window)) !void {
+    pub fn drawName(self: *BarData, logoSprite: *Sprite, window_list: *std.array_list.Managed(*Window)) !void {
         var pos = Rect{ .x = self.height, .y = self.screendims.h - self.height + 12, .w = self.screendims.w + self.height, .h = self.height };
 
+        const font = FontManager.get("main").?;
         const shader = ShaderManager.get("base").?;
 
         try font.draw(.{
@@ -58,8 +60,8 @@ pub const BarData = struct {
         });
 
         const ts = std.Io.Clock.real.now(util.io).toSeconds();
-        const hours = @as(i64, @intCast(@as(u64, @intCast(ts)) / std.time.s_per_hour)) - (config.SettingManager.instance.getInt("hours_offset") orelse 0);
-        const mins = @as(i64, @intCast(@as(u64, @intCast(ts)) / std.time.s_per_min)) - (config.SettingManager.instance.getInt("minutes_offset") orelse 0);
+        const hours = @as(i64, @intCast(@as(u64, @intCast(ts)) / std.time.s_per_hour)) - (Config.getInt("hours_offset") orelse 0);
+        const mins = @as(i64, @intCast(@as(u64, @intCast(ts)) / std.time.s_per_min)) - (Config.getInt("minutes_offset") orelse 0);
         const clock_text = try allocator.print("{d: >2}:{d:0>2}", .{
             @as(u8, @intCast(@rem(hours, 24))),
             @as(u8, @intCast(@rem(mins, 60))),

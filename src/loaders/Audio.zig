@@ -5,17 +5,17 @@ const loaders = @import("../loaders.zig");
 const util = @import("../util.zig");
 const system = @import("../system.zig");
 
-const audio = util.audio;
+const Audio = util.Audio;
 const log = util.log;
 
 const Self = @This();
 
 pub fn load(_: *const Self) loaders.Loader.LoaderError!void {
-    try audio.Context.init();
+    try Audio.init();
 }
 
 pub fn unload(_: *const Self) void {
-    audio.Context.deinit();
+    Audio.deinit();
 }
 
 pub fn format(_: Self, writer: anytype) !void {

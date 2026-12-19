@@ -16,6 +16,7 @@ const Vec2 = math.Vec2;
 const Color = math.Color;
 
 const ShaderManager = util.ShaderManager;
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const Shader = util.Shader;
 const Font = util.Font;
@@ -38,7 +39,9 @@ pub const PopupFilePick = struct {
     err: ?[]const u8 = null,
     data: *anyopaque,
 
-    pub fn draw(self: *Self, bnds: Rect, font: *Font) !void {
+    pub fn draw(self: *Self, bnds: Rect) !void {
+        const font = FontManager.get("main").?;
+
         try font.draw(.{
             .pos = bnds.location(),
             .text = "Enter the files path:",

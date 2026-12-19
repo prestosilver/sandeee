@@ -16,6 +16,7 @@ const Vec2 = math.Vec2;
 const Size = math.Size;
 const Color = math.Color;
 
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const Shader = util.Shader;
 const Font = util.Font;
@@ -75,7 +76,9 @@ pub const CMDData = struct {
         self.bt.items.len = idx;
     }
 
-    pub fn draw(self: *Self, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
+    pub fn draw(self: *Self, bnds: *Rect, props: *Window.Data.WindowContents.WindowProps) !void {
+        const font = FontManager.get("main").?;
+
         if (props.scroll == null) {
             props.scroll = .{
                 .offset_start = 0,

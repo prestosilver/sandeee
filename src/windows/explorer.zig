@@ -22,6 +22,7 @@ const Color = math.Color;
 const popups = windows.popups;
 
 const ShaderManager = util.ShaderManager;
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const VertArray = util.VertArray;
 const Texture = util.Texture;
@@ -53,34 +54,33 @@ pub const ExplorerData = struct {
     ui_data: ui.Context.Wrapper(@import("explorer.zon")) = undefined,
 
     icons: [2]Sprite,
-    selected_sprite: Sprite,
-    back_sprite: Sprite,
-    text_box: [2]Sprite,
-    menubar: Sprite,
-    gray: Sprite,
+    // selected_sprite: Sprite,
+    // back_sprite: Sprite,
+    // text_box: [2]Sprite,
+    // menubar: Sprite,
+    // gray: Sprite,
     shell: Shell,
 
-    focused: ?u64 = null,
+    // focused: ?u64 = null,
 
-    hover_idx: ?usize = 0,
-    selected: ?usize = null,
-    icon_data: []const ExplorerIcon = &.{},
-    bnds: Rect = .{ .w = 0, .h = 0 },
-    mousepos: Vec2 = .{},
+    // hover_idx: ?usize = 0,
+    // selected: ?usize = null,
+    // icon_data: []const ExplorerIcon = &.{},
+    // bnds: Rect = .{ .w = 0, .h = 0 },
+    // mousepos: Vec2 = .{},
+    items: std.ArrayList(ui.List.Entry) = .empty,
 
-    pub fn getIcons(self: *Self) ![]const ExplorerIcon {
+    pub fn populate(self: *Self) !void {
+        self.items.clearRetainingCapacity();
+
         const shell_root = try self.shell.root.resolve();
-
-        var result: std.array_list.Managed(ExplorerIcon) = .init(allocator);
-        defer result.deinit();
 
         var sub_folder = try shell_root.getFolders();
         while (sub_folder) |folder| : (sub_folder = folder.next_sibling) {
             const name = folder.name[shell_root.name.len .. folder.name.len - 1];
 
-            try result.append(ExplorerIcon{
+            try self.items.append(allocator, .{
                 .name = try allocator.dupe(u8, name),
-                .launches = try allocator.dupe(u8, name),
                 .icon = self.icons[1],
             });
         }
@@ -96,32 +96,63 @@ pub const ExplorerData = struct {
 
             const folder_idx = std.mem.lastIndexOf(u8, file.name, "/") orelse 0;
 
-            try result.append(ExplorerIcon{
+            try self.items.append(allocator, .{
                 .name = try allocator.dupe(u8, file.name[(folder_idx + 1)..]),
-                .launches = try allocator.dupe(u8, parsed.launches),
                 .icon = icon_spr,
             });
         }
 
-        return try allocator.dupe(ExplorerIcon, result.items);
+        self.ui_data.getChild("$/scroll/list").items = self.items.items;
     }
+
+    // pub fn getIcons(self: *Self) ![]const ExplorerIcon {
+    //     const shell_root = try self.shell.root.resolve();
+
+    //     var result: std.array_list.Managed(ExplorerIcon) = .init(allocator);
+    //     defer result.deinit();
+
+    //     var sub_folder = try shell_root.getFolders();
+    //     while (sub_folder) |folder| : (sub_folder = folder.next_sibling) {
+    //         const name = folder.name[shell_root.name.len .. folder.name.len - 1];
+
+    //         try result.append(ExplorerIcon{
+    //             .name = try allocator.dupe(u8, name),
+    //             .launches = try allocator.dupe(u8, name),
+    //             .icon = self.icons[1],
+    //         });
+    //     }
+
+    //     var sub_file = try shell_root.getFiles();
+    //     while (sub_file) |file| : (sub_file = file.next_sibling) {
+    //         const parsed = try Eln.parse(file);
+
+    //         const icon_spr: Sprite = if (parsed.icon) |icon| .override(icon, .{
+    //             .source = .{ .w = 1, .h = 1 },
+    //             .size = .{ .w = 64, .h = 64 },
+    //         }) else self.icons[0];
+
+    //         const folder_idx = std.mem.lastIndexOf(u8, file.name, "/") orelse 0;
+
+    //         try result.append(ExplorerIcon{
+    //             .name = try allocator.dupe(u8, file.name[(folder_idx + 1)..]),
+    //             .launches = try allocator.dupe(u8, parsed.launches),
+    //             .icon = icon_spr,
+    //         });
+    //     }
+
+    //     return try allocator.dupe(ExplorerIcon, result.items);
+    // }
 
     pub const ErrorData = struct {
         pub fn ok(_: *align(@alignOf(Self)) const anyopaque) !void {}
     };
 
-    pub fn draw(self: *Self, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
+    pub fn draw(self: *Self, bnds: *Rect, props: *Window.Data.WindowContents.WindowProps) !void {
         if (props.scroll == null) {
             props.scroll = .{
                 .offset_start = 34,
             };
         }
-
-        const shader = ShaderManager.get("base").?;
-
-        self.bnds = bnds.*;
-
-        self.ui_data.context.font = font;
 
         self.ui_data.context.arrange();
         self.ui_data.context.draw(bnds.getCorner(.top_left));
@@ -137,52 +168,56 @@ pub const ExplorerData = struct {
             }
         }
 
-        var x: f32 = 0;
-        var y: f32 = -props.scroll.?.value + 36;
+        // self.bnds = bnds.*;
 
-        const hidden = config.SettingManager.instance.getBool("explorer_hidden") orelse false;
+        // const shader = ShaderManager.get("base").?;
 
-        self.hover_idx = null;
-        for (self.icon_data, 0..) |icon, idx| {
-            if (icon.name.len == 0) continue;
-            if (!hidden and icon.name[0] == '_') continue;
+        // var x: f32 = 0;
+        // var y: f32 = -props.scroll.?.value + 36;
 
-            const size = font.sizeText(.{
-                .text = icon.name,
-                .wrap = 100,
-            }).w;
-            const xo = (128 - size) / 2;
+        // const hidden = Config.getBool("explorer_hidden") orelse false;
 
-            if (y + 64 + font.size > 0 and y < bnds.h) {
-                try font.draw(.{
-                    .text = icon.name,
-                    .pos = .{ .x = bnds.x + x + xo - 14, .y = bnds.y + 64 + y + 6 },
-                    .color = .black,
-                    .wrap = 100,
-                    .maxlines = 1,
-                });
+        // self.hover_idx = null;
+        // for (self.icon_data, 0..) |icon, idx| {
+        //     if (icon.name.len == 0) continue;
+        //     if (!hidden and icon.name[0] == '_') continue;
 
-                try SpriteBatch.global.draw(Sprite, &icon.icon, shader, .{ .x = bnds.x + x + 6 + 16, .y = bnds.y + y + 6 });
+        //     const size = font.sizeText(.{
+        //         .text = icon.name,
+        //         .wrap = 100,
+        //     }).w;
+        //     const xo = (128 - size) / 2;
 
-                if (self.selected) |selected| {
-                    if (selected == idx) {
-                        try SpriteBatch.global.draw(Sprite, &self.selected_sprite, shader, .{ .x = bnds.x + x + 6 + 16, .y = bnds.y + y + 6 });
-                    }
-                }
-            }
+        //     if (y + 64 + font.size > 0 and y < bnds.h) {
+        //         try font.draw(.{
+        //             .text = icon.name,
+        //             .pos = .{ .x = bnds.x + x + xo - 14, .y = bnds.y + 64 + y + 6 },
+        //             .color = .black,
+        //             .wrap = 100,
+        //             .maxlines = 1,
+        //         });
 
-            if ((Rect{ .x = x + 2 + 16, .y = y + 2, .w = 64, .h = 64 }).contains(self.mousepos)) {
-                self.hover_idx = idx;
-            }
+        //         try SpriteBatch.global.draw(Sprite, &icon.icon, shader, .{ .x = bnds.x + x + 6 + 16, .y = bnds.y + y + 6 });
 
-            x += 128;
-            if (x + 128 > bnds.w) {
-                y += 72 + font.size;
-                x = 0;
-            }
-        }
+        //         if (self.selected) |selected| {
+        //             if (selected == idx) {
+        //                 try SpriteBatch.global.draw(Sprite, &self.selected_sprite, shader, .{ .x = bnds.x + x + 6 + 16, .y = bnds.y + y + 6 });
+        //             }
+        //         }
+        //     }
 
-        props.scroll.?.maxy = y + 64 + font.size + font.size + props.scroll.?.value - bnds.h;
+        //     if ((Rect{ .x = x + 2 + 16, .y = y + 2, .w = 64, .h = 64 }).contains(self.mousepos)) {
+        //         self.hover_idx = idx;
+        //     }
+
+        //     x += 128;
+        //     if (x + 128 > bnds.w) {
+        //         y += 72 + font.size;
+        //         x = 0;
+        //     }
+        // }
+
+        // props.scroll.?.maxy = y + 64 + font.size + font.size + props.scroll.?.value - bnds.h;
 
         // draw menubar
         // self.menubar.data.size.x = bnds.w;
@@ -213,17 +248,15 @@ pub const ExplorerData = struct {
 
     pub fn deinit(self: *Self) void {
         self.shell.deinit();
-        for (self.icon_data) |icon| {
-            allocator.free(icon.name);
-            allocator.free(icon.launches);
+        for (self.items.items) |item| {
+            allocator.free(item.name);
         }
-        allocator.free(self.icon_data);
+        self.items.deinit(allocator);
         allocator.destroy(self);
     }
 
     pub fn move(self: *Self, x: f32, y: f32) void {
         self.ui_data.context.mouseMove(.{ .x = x, .y = y });
-        self.mousepos = .{ .x = x, .y = y };
     }
 
     pub fn moveResize(self: *Self, bounds: Rect) void {
@@ -240,63 +273,76 @@ pub const ExplorerData = struct {
     pub fn click(self: *Self, _: Size, mousepos: Vec2, btn: wio.MouseButton, kind: events.input.ClickKind) !void {
         self.ui_data.context.mouseClick(kind, btn);
 
-        if (self.shell.vm != null) return;
-        if (kind == .down or kind == .up) return;
+        _ = mousepos;
+        // if (self.shell.vm != null) return;
+        // if (kind == .down or kind == .up) return;
 
-        const shell_root = try self.shell.root.resolve();
+        // const shell_root = try self.shell.root.resolve();
 
-        if (mousepos.y < 36) {
-            if ((Rect{ .w = 28, .h = 28 }).contains(mousepos) and
-                kind == .single and
-                btn == .left)
-            {}
+        // if (mousepos.y < 36) {
+        //     if ((Rect{ .w = 28, .h = 28 }).contains(mousepos) and
+        //         kind == .single and
+        //         btn == .left)
+        //     {}
 
-            return;
-        }
+        //     return;
+        // }
 
-        if (btn == .left and kind == .single) {
-            self.selected = self.hover_idx;
-        } else if (btn == .left and kind == .double) {
-            if (self.hover_idx) |hover_idx| {
-                const new_path = shell_root.getFolder(self.icon_data[hover_idx].name) catch null;
-                if (new_path) |path| {
-                    self.shell.root = .link(path);
-                    try self.refresh();
-                    self.selected = null;
-                } else {
-                    _ = self.shell.runBg(self.icon_data[hover_idx].launches) catch |err| {
-                        const message = try allocator.print("Couldnt not launch the VM.\n    {s}", .{@errorName(err)});
+        // if (btn == .left and kind == .single) {
+        //     self.selected = self.hover_idx;
+        // } else if (btn == .left and kind == .double) {
+        //     if (self.hover_idx) |hover_idx| {
+        //         const new_path = shell_root.getFolder(self.icon_data[hover_idx].name) catch null;
+        //         if (new_path) |path| {
+        //             self.shell.root = .link(path);
+        //             try self.refresh();
+        //             try self.updatePath();
+        //             self.selected = null;
+        //         } else {
+        //             _ = self.shell.runBg(self.icon_data[hover_idx].launches) catch |err| {
+        //                 const message = try allocator.print("Couldnt not launch the VM.\n    {s}", .{@errorName(err)});
+        //
+        //                 const adds = try allocator.create(popups.confirm.PopupConfirm);
+        //                 adds.* = .{
+        //                     .data = self,
+        //                     .message = message,
+        //                     .buttons = popups.confirm.PopupConfirm.initButtonsFromStruct(ErrorData),
+        //                 };
 
-                        const adds = try allocator.create(popups.confirm.PopupConfirm);
-                        adds.* = .{
-                            .data = self,
-                            .message = message,
-                            .buttons = popups.confirm.PopupConfirm.initButtonsFromStruct(ErrorData),
-                        };
+        //                 try events.EventManager.event_popup_create.send(.{
+        //                     .popup = .atlas("win", .{
+        //                         .title = "Error",
+        //                         .source = .{ .w = 1, .h = 1 },
+        //                         .pos = .initCentered(self.bnds, 350, 125),
+        //                         .contents = .init(adds),
+        //                     }),
+        //                 });
+        //             };
+        //         }
+        //     }
 
-                        try events.EventManager.event_popup_create.send(.{
-                            .popup = .atlas("win", .{
-                                .title = "Error",
-                                .source = .{ .w = 1, .h = 1 },
-                                .pos = .initCentered(self.bnds, 350, 125),
-                                .contents = .init(adds),
-                            }),
-                        });
-                    };
-                }
-            }
+        //     self.selected = null;
+        // }
+    }
 
-            self.selected = null;
-        }
+    pub fn updatePath(self: *Self) !void {
+        const path_bar: *ui.Input = self.ui_data.getChild("$/menubar/path");
+        path_bar.input.clearRetainingCapacity();
+        path_bar.input.printAssumeCapacity("{f}", .{self.shell.root});
+        path_bar.cursor = @min(path_bar.cursor, path_bar.input.items.len);
+        path_bar.sel_end = @min(path_bar.sel_end, path_bar.input.items.len);
+        if (path_bar.sel_start) |sel_start|
+            path_bar.sel_start = @min(sel_start, path_bar.input.items.len);
     }
 
     pub fn refresh(self: *Self) !void {
-        for (self.icon_data) |icon| {
-            allocator.free(icon.name);
-            allocator.free(icon.launches);
-        }
-        allocator.free(self.icon_data);
-        self.icon_data = try self.getIcons();
+        // for (self.icon_data) |icon| {
+        //     allocator.free(icon.name);
+        //     allocator.free(icon.launches);
+        // }
+        // allocator.free(self.icon_data);
+        // self.icon_data = try self.getIcons();
+        try self.populate();
     }
 
     pub const confirmData = struct {
@@ -322,29 +368,27 @@ pub const ExplorerData = struct {
         if (self.shell.vm != null) return;
         if (!down) return;
 
-        const shell_root = try self.shell.root.resolve();
-
         switch (keycode) {
-            .delete => {
-                if (self.selected != null and (shell_root.getFile(self.icon_data[self.selected.?].name) catch null) != null) {
-                    const adds = try allocator.create(popups.confirm.PopupConfirm);
-                    adds.* = .{
-                        .data = self,
-                        .message = try allocator.dupe(u8, "Are you sure you want to delete this file."),
-                        .buttons = popups.confirm.PopupConfirm.initButtonsFromStruct(confirmData),
-                    };
+            //.delete => {
+            //    if (self.selected != null and (shell_root.getFile(self.icon_data[self.selected.?].name) catch null) != null) {
+            //        const adds = try allocator.create(popups.confirm.PopupConfirm);
+            //        adds.* = .{
+            //            .data = self,
+            //            .message = try allocator.dupe(u8, "Are you sure you want to delete this file."),
+            //            .buttons = popups.confirm.PopupConfirm.initButtonsFromStruct(confirmData),
+            //        };
 
-                    try events.EventManager.event_popup_create.send(.{
-                        .popup = .atlas("win", .{
-                            .title = "File Picker",
-                            .source = .{ .w = 1.0, .h = 1.0 },
-                            .pos = .initCentered(self.bnds, 350, 125),
-                            .contents = .init(adds),
-                        }),
-                    });
-                }
-            },
-            .backspace => try self.goBack(),
+            //        try events.EventManager.event_popup_create.send(.{
+            //            .popup = .atlas("win", .{
+            //                .title = "File Picker",
+            //                .source = .{ .w = 1.0, .h = 1.0 },
+            //                .pos = .initCentered(self.bnds, 350, 125),
+            //                .contents = .init(adds),
+            //            }),
+            //        });
+            //    }
+            //},
+            //.backspace => try self.goBack(),
             else => {},
         }
     }
@@ -353,16 +397,62 @@ pub const ExplorerData = struct {
         const shell_root = try self.shell.root.resolve();
 
         self.shell.root = shell_root.parent orelse .root;
+        try self.updatePath();
         try self.refresh();
-        self.selected = null;
+        // self.selected = null;
     }
 };
+
+fn onKeyDown(_: *ui.Element, event: *ui.Context.Event, userdata: *anyopaque) bool {
+    const self: *ExplorerData = @ptrCast(@alignCast(userdata));
+    _ = self;
+
+    switch (event.data.key.key) {
+        // .delete => {
+        //     const shell_root = try self.shell.root.resolve();
+        //     if (self.selected != null and (shell_root.getFile(self.icon_data[self.selected.?].name) catch null) != null) {
+        //         const adds = try allocator.create(popups.confirm.PopupConfirm);
+        //         adds.* = .{
+        //             .data = self,
+        //             .message = try allocator.dupe(u8, "Are you sure you want to delete this file."),
+        //             .buttons = popups.confirm.PopupConfirm.initButtonsFromStruct(confirmData),
+        //         };
+
+        //         try events.EventManager.event_popup_create.send(.{
+        //             .popup = .atlas("win", .{
+        //                 .title = "File Picker",
+        //                 .source = .{ .w = 1.0, .h = 1.0 },
+        //                 .pos = .initCentered(self.bnds, 350, 125),
+        //                 .contents = .init(adds),
+        //             }),
+        //         });
+        //     }
+        // },
+        // .backspace => self.goBack() catch unreachable,
+        else => return false,
+    }
+
+    return true;
+}
 
 fn onBackClick(_: *ui.Element, _: *ui.Context.Event, userdata: *anyopaque) bool {
     const self: *ExplorerData = @ptrCast(@alignCast(userdata));
     self.goBack() catch unreachable;
 
-    log.info("Fdsa", .{});
+    return true;
+}
+
+fn onInputSubmit(_: *ui.Element, _: *ui.Context.Event, userdata: *anyopaque) bool {
+    const self: *ExplorerData = @ptrCast(@alignCast(userdata));
+    const path_bar: *ui.Input = self.ui_data.getChild("$/menubar/path");
+
+    const root = files.FolderLink.root.resolve() catch unreachable;
+    if (root.getFolder(path_bar.input.items)) |new_root| {
+        self.shell.root = .link(new_root);
+
+        self.refresh() catch unreachable;
+        self.updatePath() catch unreachable;
+    } else |_| {}
 
     return true;
 }
@@ -371,33 +461,7 @@ pub fn init() !Window.Data.WindowContents {
     const self = try allocator.create(ExplorerData);
 
     self.* = .{
-        .gray = .atlas("ui", .{
-            .source = .{ .x = 3.0 / 8.0, .y = 4.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .w = 72.0, .h = 72.0 },
-        }),
-        .menubar = .atlas("ui", .{
-            .source = .{ .x = 4.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 4.0 / 8.0 },
-            .size = .{ .h = 40.0 },
-        }),
-        .text_box = .{
-            .atlas("ui", .{
-                .source = .{ .x = 2.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .w = 2.0, .h = 32.0 },
-            }),
-            .atlas("ui", .{
-                .source = .{ .x = 3.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-                .size = .{ .w = 2.0, .h = 28.0 },
-            }),
-        },
         .icons = undefined,
-        .back_sprite = .atlas("icons", .{
-            .source = .{ .x = 3.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .w = 32, .h = 32 },
-        }),
-        .selected_sprite = .atlas("big_icons", .{
-            .source = .{ .x = 2.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
-            .size = .{ .w = 64, .h = 64 },
-        }),
         .shell = .{
             .root = .home,
             .vm = null,
@@ -406,12 +470,14 @@ pub fn init() !Window.Data.WindowContents {
     self.ui_data.init(
         &SpriteBatch.global,
         ShaderManager.get("base").?,
-        undefined,
+        FontManager.get("main").?,
         ShaderManager.get("font").?,
         .{ .x = 600, .y = 350 },
     );
     try self.ui_data.getElem("$").onEvent(.resize, ui.Element.Handlers.resizeWithMax, undefined);
+    try self.ui_data.getElem("$").onEvent(.key_down, onKeyDown, self);
     try self.ui_data.getElem("$/menubar/back").onEvent(.mouse_click, onBackClick, self);
+    try self.ui_data.getElem("$/menubar/path").onEvent(.submit, onInputSubmit, self);
 
     for (self.icons, 0..) |_, idx| {
         const i = @as(f32, @floatFromInt(idx));
@@ -423,6 +489,7 @@ pub fn init() !Window.Data.WindowContents {
     }
 
     try self.refresh();
+    try self.updatePath();
 
     return Window.Data.WindowContents.init(self, "explorer", "Files", .white);
 }

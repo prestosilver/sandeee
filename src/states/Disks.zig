@@ -24,14 +24,15 @@ const Sprite = drawers.Sprite;
 const files = system.files;
 
 const ShaderManager = util.ShaderManager;
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const DiskSorter = util.DiskSorter;
+const Graphics = util.Graphics;
 const Shader = util.Shader;
+const Audio = util.Audio;
 const Font = util.Font;
 const allocator = util.allocator;
-const graphics = util.graphics;
 const storage = util.storage;
-const audio = util.audio;
 const log = util.log;
 
 const EventManager = events.EventManager;
@@ -51,11 +52,10 @@ const DISK_LIST = "0123456789ABCDEF";
 pub var autoload_disk: ?[]const u8 = null;
 pub var autorecover_disk: ?[]const u8 = null;
 
-face: *Font,
 logo_sprite: Sprite,
 disk: *?[]u8,
-blip_sound: *audio.Sound,
-select_sound: *audio.Sound,
+blip_sound: *Audio.Sound,
+select_sound: *Audio.Sound,
 
 remaining: f32 = 10,
 sel: usize = 0,
@@ -64,7 +64,7 @@ disks: std.array_list.Managed([]const u8) = .init(allocator),
 start: usize = 0,
 
 pub fn setup(self: *GSDisks) !void {
-    graphics.Context.instance.color = .black;
+    Graphics.setClearColor(.black);
 
     self.sel = 0;
     self.auto = true;
@@ -141,8 +141,7 @@ pub fn update(self: *GSDisks, dt: f32) !void {
             }
 
             if (self.sel == self.disks.items.len - 1) {
-                // glfw.setWindowShouldClose(graphics.Context.instance.window, true);
-                // TODO: quit game
+                Graphics.queueClose();
             } else if (self.sel == self.disks.items.len - 2) {
                 try events.EventManager.event_state_change.send(.{ .target_state = .recovery });
             } else if (self.sel == self.disks.items.len - 3) {
@@ -154,7 +153,7 @@ pub fn update(self: *GSDisks, dt: f32) !void {
             if (self.sel == 0) {
                 try events.EventManager.event_state_change.send(.{ .target_state = .installer });
             } else {
-                // TODO: glfw.setWindowShouldClose(graphics.Context.instance.window, true);
+                Graphics.queueClose();
             }
             return;
         }
@@ -165,6 +164,7 @@ pub fn draw(self: *GSDisks, _: Size) !void {
     var pos = Vec2{ .x = 100, .y = 100 };
     var line_buf: [256]u8 = undefined;
 
+    const font = FontManager.get("bios").?;
     const shader = ShaderManager.get("base").?;
 
     try SpriteBatch.global.draw(Sprite, &self.logo_sprite, shader, .{ .x = pos.x, .y = pos.y });
@@ -176,25 +176,25 @@ pub fn draw(self: *GSDisks, _: Size) !void {
         else
             try std.mem.print(&line_buf, "{s}\nFor SandEEE v_{s}\nAutoboot canceled", .{ strings.BOOTEEE_VERSION_TEXT, strings.SANDEEE_VERSION_TEXT });
 
-        try self.face.draw(.{
+        try font.draw(.{
             .text = line,
-            .wrap = graphics.Context.instance.size.w - 200,
+            .wrap = Graphics.getSize().w - 200,
             .pos = pos,
             .color = TEXT_COLOR,
         });
 
-        pos.y += self.face.sizeText(.{
+        pos.y += font.sizeText(.{
             .text = line,
-            .wrap = graphics.Context.instance.size.w - 200,
+            .wrap = Graphics.getSize().w - 200,
         }).h;
     }
 
-    try self.face.draw(.{
+    try font.draw(.{
         .text = "Select a disk",
         .pos = pos,
         .color = TEXT_COLOR,
     });
-    pos.y += self.face.size * 1;
+    pos.y += font.size * 1;
 
     if (self.disks.items.len != 0) {
         for (self.disks.items[self.start..@min(self.start + TOTAL_LINES, self.disks.items.len)], self.start..) |disk, idx| {
@@ -203,12 +203,12 @@ pub fn draw(self: *GSDisks, _: Size) !void {
                 line[0] = '>';
             }
 
-            try self.face.draw(.{
+            try font.draw(.{
                 .text = line,
                 .pos = pos,
                 .color = TEXT_COLOR,
             });
-            pos.y += self.face.size * 1;
+            pos.y += font.size * 1;
         }
     }
 }

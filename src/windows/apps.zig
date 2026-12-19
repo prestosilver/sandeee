@@ -17,8 +17,9 @@ const Vec2 = math.Vec2;
 const Size = math.Size;
 const Color = math.Color;
 
-const ShaderManager = util.ShaderManager;
 const TextureManager = util.TextureManager;
+const ShaderManager = util.ShaderManager;
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const Texture = util.Texture;
 const Shader = util.Shader;
@@ -27,8 +28,8 @@ const Eln = util.Eln;
 const allocator = util.allocator;
 const log = util.log;
 
+const Config = system.Config;
 const Shell = system.Shell;
-const config = system.config;
 const files = system.files;
 
 var g_idx: u8 = 0;
@@ -74,7 +75,9 @@ pub const LauncherData = struct {
         self.icon_data = try self.getIcons();
     }
 
-    pub fn draw(self: *Self, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
+    pub fn draw(self: *Self, bnds: *Rect, props: *Window.Data.WindowContents.WindowProps) !void {
+        const font = FontManager.get("main").?;
+
         if (props.scroll == null) {
             props.scroll = .{
                 .offset_start = 0,
@@ -91,7 +94,7 @@ pub const LauncherData = struct {
         var x: f32 = 0;
         var y: f32 = -props.scroll.?.value + 0;
 
-        const hidden = config.SettingManager.instance.getBool("explorer_hidden") orelse false;
+        const hidden = Config.getBool("explorer_hidden") orelse false;
 
         self.hover_idx = null;
         for (self.icon_data, 0..) |icon, idx| {

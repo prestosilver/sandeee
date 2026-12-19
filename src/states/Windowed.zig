@@ -20,14 +20,15 @@ const Rect = math.Rect;
 
 const TextureManager = util.TextureManager;
 const ShaderManager = util.ShaderManager;
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const VertArray = util.VertArray;
+const Graphics = util.Graphics;
 const Texture = util.Texture;
 const Shader = util.Shader;
 const Font = util.Font;
 const Eln = util.Eln;
 const allocator = util.allocator;
-const graphics = util.graphics;
 const log = util.log;
 
 const Notification = drawers.Notification;
@@ -39,13 +40,13 @@ const Desk = drawers.Desk;
 const Wall = drawers.Wall;
 const Bar = drawers.Bar;
 
+const Config = system.Config;
 const Shell = system.Shell;
+const Telem = system.Telem;
+const Mail = system.Mail;
 const Vm = system.Vm;
 const pseudo = system.pseudo;
-const config = system.config;
-const telem = system.telem;
 const files = system.files;
-const mail = system.mail;
 
 const EventManager = events.EventManager;
 const ClickKind = events.input.ClickKind;
@@ -71,7 +72,6 @@ open_window: Vec2 = .{},
 
 wallpaper: *Wall,
 bar: Bar,
-face: *Font,
 bar_logo_sprite: Sprite,
 cursor: Cursor,
 init: bool = false,
@@ -133,8 +133,8 @@ fn spawnWindow(event: window_events.EventWindowCreate) !void {
     try global_self.windows.append(window);
 
     if (event.center) {
-        target.x = (graphics.Context.instance.size.w - event.window.data.pos.w) / 2;
-        target.y = (graphics.Context.instance.size.h - event.window.data.pos.h) / 2;
+        target.x = (Graphics.getSize().w - event.window.data.pos.w) / 2;
+        target.y = (Graphics.getSize().h - event.window.data.pos.h) / 2;
     }
 
     window.data.pos.x = target.x;
@@ -170,7 +170,7 @@ pub fn debugSet(event: system_events.EventDebugSet) !void {
     if (!global_self.init) return;
 
     global_self.debug_enabled = event.enabled;
-    try mail.EmailManager.instance.updateDebug();
+    try Mail.updateDebug();
 }
 
 pub fn settingSet(event: system_events.EventSettingSet) !void {
@@ -187,7 +187,7 @@ pub fn settingSet(event: system_events.EventSettingSet) !void {
             global_self.color.b = @as(f32, @floatFromInt(std.fmt.parseInt(u8, event.value[4..6], 16) catch 0)) / 255;
         }
 
-        graphics.Context.instance.color = global_self.color;
+        Graphics.setClearColor(global_self.color);
     } else if (std.mem.eql(u8, event.setting, "wallpaper_path")) {
         const texture = TextureManager.get("wall") orelse return;
         texture.loadFile(event.value) catch return;
@@ -197,7 +197,7 @@ pub fn settingSet(event: system_events.EventSettingSet) !void {
 pub fn setup(self: *GSWindowed) !void {
     self.init = true;
 
-    graphics.Context.instance.color = self.color;
+    Graphics.setClearColor(self.color);
 
     global_self = self;
 
@@ -228,7 +228,7 @@ pub fn setup(self: *GSWindowed) !void {
     events.EventManager.event_setting_set.attach(settingSet);
     events.EventManager.event_debug_set.attach(debugSet);
 
-    if (config.SettingManager.instance.getBool("show_welcome") orelse true) {
+    if (Config.getBool("show_welcome") orelse true) {
         const window: Window = .atlas("win", .{
             .source = Rect{ .w = 1, .h = 1 },
             .pos = .{ .w = 600, .h = 350 },
@@ -241,19 +241,19 @@ pub fn setup(self: *GSWindowed) !void {
 
     self.desk.data.shell.root = .home;
 
-    if (config.SettingManager.instance.get("wallpaper_color")) |color| {
+    if (Config.get("wallpaper_color")) |color| {
         try settingSet(.{
             .setting = "wallpaper_color",
             .value = color,
         });
     }
 
-    try telem.Telem.load();
+    try Telem.load();
 
-    telem.Telem.instance.logins += 1;
-    try mail.EmailManager.instance.updateLogins(telem.Telem.instance.logins);
+    Telem.instance.logins += 1;
+    try Mail.updateLogins(Telem.instance.logins);
 
-    if (config.SettingManager.instance.get("startup_file")) |startupCmd| {
+    if (Config.get("startup_file")) |startupCmd| {
         self.shell = .{ .root = .root };
         _ = self.shell.run(startupCmd) catch return;
     }
@@ -264,7 +264,7 @@ pub fn deinit(self: *GSWindowed) void {
     self.init = false;
 
     // save telem data
-    telem.Telem.save() catch |err|
+    Telem.save() catch |err|
         log.err("Telem save failed {}", .{err});
 
     // close all windows
@@ -318,7 +318,7 @@ pub fn draw(self: *GSWindowed, size: Size) !void {
     // draw wallpaper
     try SpriteBatch.global.draw(Wall, self.wallpaper, shader, .{});
     try SpriteBatch.global.draw(Desk, &self.desk, shader, .{});
-    try self.desk.data.addText(self.face);
+    try self.desk.data.addText();
     try self.desk.data.updateVm();
 
     for (self.windows.items) |window| {
@@ -329,13 +329,13 @@ pub fn draw(self: *GSWindowed, size: Size) !void {
         try SpriteBatch.global.draw(Window, window, shader, .{});
 
         // draw the windows name
-        try window.data.drawName(self.face);
+        try window.data.drawName();
 
         // update scisor region
         SpriteBatch.global.scissor = window.data.scissor();
 
         // draw the window contents
-        try window.data.drawContents(self.face);
+        try window.data.drawContents();
 
         // reset scisor jic
         SpriteBatch.global.scissor = null;
@@ -345,12 +345,12 @@ pub fn draw(self: *GSWindowed, size: Size) !void {
     for (self.popups.items) |popup| {
         try SpriteBatch.global.draw(Popup, popup, shader, .{});
 
-        try popup.data.drawName(self.face);
+        try popup.data.drawName();
 
         // update scisor region
         SpriteBatch.global.scissor = popup.data.scissor();
 
-        try popup.data.drawContents(self.face);
+        try popup.data.drawContents();
 
         // reset scisor jic
         SpriteBatch.global.scissor = null;
@@ -358,19 +358,19 @@ pub fn draw(self: *GSWindowed, size: Size) !void {
 
     // draw bar
     try SpriteBatch.global.draw(Bar, &self.bar, shader, .{});
-    try self.bar.data.drawName(&self.bar_logo_sprite, self.face, &self.windows);
+    try self.bar.data.drawName(&self.bar_logo_sprite, &self.windows);
 
     // draw notifications
     for (self.notifs.items, 0..) |notif, idx| {
         try SpriteBatch.global.draw(Notification, notif, shader, .{ .x = @floatFromInt(idx) });
-        try notif.data.drawContents(self.face, idx);
+        try notif.data.drawContents(idx);
     }
 
     // draw cursor
     try SpriteBatch.global.draw(Cursor, &self.cursor, shader, .{});
 
     // vm manager
-    try Vm.Manager.instance.update();
+    try Vm.Manager.update();
 }
 
 pub fn update(self: *GSWindowed, dt: f32) !void {
@@ -469,12 +469,7 @@ pub fn update(self: *GSWindowed, dt: f32) !void {
         }
     }
 
-    const screen_bounds = Rect{
-        .x = 0,
-        .y = 0,
-        .w = graphics.Context.instance.size.w,
-        .h = graphics.Context.instance.size.h,
-    };
+    const screen_bounds: Rect = .fromSizeVec(Graphics.getSize(), .{});
 
     for (self.windows.items) |window| {
         if (window.data.pos.x < 0)

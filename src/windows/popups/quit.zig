@@ -15,6 +15,7 @@ const Vec2 = math.Vec2;
 const Color = math.Color;
 
 const ShaderManager = util.ShaderManager;
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const Shader = util.Shader;
 const Font = util.Font;
@@ -34,8 +35,9 @@ pub const PopupQuit = struct {
     done: ?u32 = null,
     icons: [2]Sprite,
 
-    pub fn draw(self: *Self, bnds: Rect, font: *Font) !void {
+    pub fn draw(self: *Self, bnds: Rect) !void {
         const shader = ShaderManager.get("base").?;
+        const font = FontManager.get("main").?;
 
         try SpriteBatch.global.draw(Sprite, &self.icons[0], shader, .{ .x = bnds.x + 55, .y = bnds.y });
         try SpriteBatch.global.draw(Sprite, &self.icons[1], shader, .{ .x = bnds.x + 231, .y = bnds.y });

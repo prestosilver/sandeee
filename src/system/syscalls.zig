@@ -51,8 +51,6 @@ const SyscallId = enum(u64) {
     steam = 24,
 };
 
-pub var main_font: *Font = undefined;
-
 pub const SysCall = struct {
     const Self = @This();
 
@@ -457,7 +455,7 @@ fn sysSpawn(self: *Vm) VmError!void {
     const file = try root.getFile(path);
     const conts = try file.read(null);
 
-    const handle = try Vm.Manager.instance.spawn(self.root, path, conts[4..]);
+    const handle = try Vm.Manager.spawn(self.root, path, conts[4..]);
 
     try self.pushStackI(@backingInt(handle));
 }
@@ -687,7 +685,7 @@ fn sysSteam(self: *Vm) VmError!void {
             const window_path = try std.mem.concat(self.allocator, u8, &.{ "//:", folder.name, "index.edf" });
             defer self.allocator.free(window_path);
 
-            var window_frame = try windows.web.renderFrame(window_path, ShaderManager.get("base").?, main_font);
+            var window_frame = try windows.web.renderFrame(window_path, ShaderManager.get("base").?);
 
             var image = zigimg.Image.fromRawPixelsOwned(640, 480, @ptrCast(&window_frame), .rgba32) catch |err| {
                 log.warn("failed to create image {}", .{err});

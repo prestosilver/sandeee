@@ -9,16 +9,16 @@ pub fn ResourceManager(comptime T: type) type {
     return struct {
         const Self = @This();
 
-        pub var instance: Self = .{};
+        const Map = std.StringHashMap(*T);
 
-        lock: std.Io.Mutex = .init,
-        resources: std.StringHashMap(*T) = .init(allocator),
+        pub var lock: std.Io.Mutex = .init;
+        pub var resources: Map = .init(allocator);
 
         pub fn deinit() void {
-            instance.lock.lock(util.io) catch @panic(@typeName(T) ++ "Manager lock failed");
-            defer instance.lock.unlock(util.io);
+            lock.lock(util.io) catch @panic(@typeName(T) ++ "Manager lock failed");
+            defer lock.unlock(util.io);
 
-            var iter = instance.resources.iterator();
+            var iter = resources.iterator();
 
             while (iter.next()) |entry| {
                 allocator.free(entry.key_ptr.*);
@@ -28,14 +28,14 @@ pub fn ResourceManager(comptime T: type) type {
                 allocator.destroy(entry.value_ptr.*);
             }
 
-            instance.resources.deinit();
+            resources.deinit();
         }
 
         pub fn remove(name: []const u8) void {
-            instance.lock.lock(util.io) catch @panic(@typeName(T) ++ "Manager lock failed");
-            defer instance.lock.unlock(util.io);
+            lock.lock(util.io) catch @panic(@typeName(T) ++ "Manager lock failed");
+            defer lock.unlock(util.io);
 
-            if (instance.resources.fetchRemove(name)) |val| {
+            if (resources.fetchRemove(name)) |val| {
                 allocator.free(val.key);
                 val.value.deinit();
                 allocator.destroy(val.value);
@@ -43,10 +43,10 @@ pub fn ResourceManager(comptime T: type) type {
         }
 
         pub fn put(name: []const u8, resource: T) !void {
-            instance.lock.lock(util.io) catch @panic(@typeName(T) ++ "Manager lock failed");
-            defer instance.lock.unlock(util.io);
+            lock.lock(util.io) catch @panic(@typeName(T) ++ "Manager lock failed");
+            defer lock.unlock(util.io);
 
-            if (instance.resources.fetchRemove(name)) |val| {
+            if (resources.fetchRemove(name)) |val| {
                 allocator.free(val.key);
                 val.value.deinit();
                 allocator.destroy(val.value);
@@ -56,16 +56,16 @@ pub fn ResourceManager(comptime T: type) type {
             const adds = try allocator.create(T);
             adds.* = resource;
 
-            try instance.resources.put(new, adds);
+            try resources.put(new, adds);
 
             log.debug("New {s} '{f}'", .{ @typeName(T), std.ascii.hexEscape(name, .upper) });
         }
 
         pub fn putMem(name: []const u8, data: []const u8) !void {
-            instance.lock.lock(util.io) catch @panic(@typeName(T) ++ "Manager lock failed");
-            defer instance.lock.unlock(util.io);
+            lock.lock(util.io) catch @panic(@typeName(T) ++ "Manager lock failed");
+            defer lock.unlock(util.io);
 
-            if (instance.resources.fetchRemove(name)) |val| {
+            if (resources.fetchRemove(name)) |val| {
                 allocator.free(val.key);
                 val.value.deinit();
                 allocator.destroy(val.value);
@@ -78,17 +78,21 @@ pub fn ResourceManager(comptime T: type) type {
             try adds.*.loadMem(data);
             try adds.*.upload();
 
-            try instance.resources.put(new, adds);
+            try resources.put(new, adds);
         }
 
         pub fn get(name: []const u8) ?*T {
             if (std.mem.eql(u8, name, ""))
                 return null;
 
-            instance.lock.lock(util.io) catch @panic(@typeName(T) ++ "Manager lock failed");
-            defer instance.lock.unlock(util.io);
+            lock.lock(util.io) catch @panic(@typeName(T) ++ "Manager lock failed");
+            defer lock.unlock(util.io);
 
-            return instance.resources.get(name);
+            return resources.get(name);
+        }
+
+        pub fn iterator() Map.Iterator {
+            return resources.iterator();
         }
     };
 }

@@ -22,6 +22,7 @@ const Color = math.Color;
 const popups = windows.popups;
 
 const ShaderManager = util.ShaderManager;
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const Texture = util.Texture;
 const Shader = util.Shader;
@@ -29,7 +30,7 @@ const Font = util.Font;
 const allocator = util.allocator;
 const log = util.log;
 
-const config = system.config;
+const Config = system.Config;
 const files = system.files;
 
 const EventManager = events.EventManager;
@@ -213,7 +214,9 @@ pub const EditorData = struct {
         row.err = err;
     }
 
-    pub fn draw(self: *Self, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
+    pub fn draw(self: *Self, bnds: *Rect, props: *Window.Data.WindowContents.WindowProps) !void {
+        const font = FontManager.get("main").?;
+
         if (props.scroll == null) {
             props.scroll = .{
                 .offset_start = 40,
@@ -953,7 +956,7 @@ pub const EditorData = struct {
     }
 
     pub fn refresh(self: *Self) !void {
-        if (config.SettingManager.instance.get("accent_color")) |accent| {
+        if (Config.get("accent_color")) |accent| {
             if (accent.len != 6) {
                 self.sel.data.color.r = 1.0;
                 self.sel.data.color.g = 1.0;

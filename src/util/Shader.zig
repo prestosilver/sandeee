@@ -9,8 +9,6 @@ const Mat4 = math.Mat4;
 const allocator = util.allocator;
 const log = util.log;
 
-// TODO: make shader manager, split shaders into multiple
-
 pub const ShaderFile = struct {
     contents: []const u8,
     kind: zgl.ShaderType,

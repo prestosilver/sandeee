@@ -34,16 +34,17 @@ const LogoutState = states.Logout;
 // utilities
 const TextureManager = util.TextureManager;
 const ShaderManager = util.ShaderManager;
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
+const Graphics = util.Graphics;
 const Texture = util.Texture;
 const Shader = util.Shader;
+const Audio = util.Audio;
 const Font = util.Font;
 const panic_handler = util.panic;
 const allocator = util.allocator;
 
-const graphics = util.graphics;
 const storage = util.storage;
-const audio = util.audio;
 const log = util.logger;
 
 // events
@@ -76,7 +77,7 @@ const Vm = system.Vm;
 const headless = system.headless;
 const config = system.config;
 const files = system.files;
-const mail = system.mail;
+const Mail = system.Mail;
 
 // data
 const strings = data.strings;
@@ -161,10 +162,6 @@ var state_refresh_rate: std.Io.Duration = .fromMilliseconds(500);
 var game_states: std.EnumArray(system_events.State, GameState) = .initUndefined();
 var current_state: system_events.State = .disks;
 
-// create some fonts
-var bios_font: Font = undefined;
-var main_font: Font = undefined;
-
 // the selected disk
 var disk: ?[]u8 = null;
 
@@ -172,8 +169,8 @@ var disk: ?[]u8 = null;
 var wallpaper: Wall = undefined;
 
 // sounds
-var message_sound: audio.Sound = .{};
-var logout_sound: audio.Sound = .{};
+var message_sound: Audio.Sound = .{};
+var logout_sound: Audio.Sound = .{};
 
 // for panic
 var error_message: []const u8 = "Error: Unknown Error";
@@ -192,35 +189,36 @@ var show_fps: bool = false;
 
 var crt_enable = true;
 
-pub fn blit(hidden: bool) !void {
+fn blit(hidden: bool) !void {
     const start_time: std.Io.Timestamp = std.Io.Clock.awake.now(util.io);
 
     // actual gl calls start here
-    graphics.Context.makeCurrent();
-    defer graphics.Context.makeNotCurrent();
+    Graphics.lock();
+    defer Graphics.unlock();
 
     if (hidden) {
         // for when minimized render nothing
-        graphics.Context.clear();
-
-        graphics.Context.swap();
+        Graphics.clear();
+        Graphics.swap();
 
         return;
     }
 
-    if (show_fps and bios_font.setup) {
+    if (show_fps) block: {
+        const bios_font = FontManager.get("bios") orelse break :block;
+
         var text_buf: [1024]u8 = undefined;
         const text = try std.mem.print(&text_buf, "{s}FPS: {}\n{s}VMS: {}\n{s}VMT: {}%\nSTA: {}", .{
-            if (final_fps < graphics.Context.instance.refresh_rate - 6.0)
+            if (final_fps < Graphics.getRefreshRate() - 6.0)
                 strings.COLOR_RED
             else
                 strings.COLOR_WHITE,
             final_fps,
-            if (Vm.Manager.instance.vms.count() == 0)
+            if (Vm.Manager.getCount() == 0)
                 strings.COLOR_GRAY
             else
                 strings.COLOR_WHITE,
-            Vm.Manager.instance.vms.count(),
+            Vm.Manager.getCount(),
             strings.COLOR_WHITE,
             @as(u8, @intFromFloat(Vm.Manager.vm_time * 100)),
             @backingInt(current_state),
@@ -235,7 +233,7 @@ pub fn blit(hidden: bool) !void {
     if (crt_enable)
         framebuffer_name.bind(.buffer);
 
-    graphics.Context.clear();
+    Graphics.clear();
 
     // finish render
     try SpriteBatch.global.render();
@@ -263,14 +261,14 @@ pub fn blit(hidden: bool) !void {
     Vm.Manager.last_render_time = start_time.durationTo(std.Io.Clock.awake.now(util.io));
 
     // swap buffer
-    graphics.Context.swap();
+    Graphics.swap();
 }
 
-pub fn stateChange(event: system_events.EventStateChange) !void {
+fn stateChange(event: system_events.EventStateChange) !void {
     current_state = event.target_state;
 }
 
-pub fn keyDown(event: input_events.EventKeyDown) !void {
+fn keyDown(event: input_events.EventKeyDown) !void {
     if (event.key == .f12) {
         show_fps = !show_fps;
     }
@@ -293,11 +291,11 @@ pub fn keyDown(event: input_events.EventKeyDown) !void {
     try game_states.getPtr(current_state).keypress(event.key, event.mods, true);
 }
 
-pub fn keyUp(event: input_events.EventKeyUp) !void {
+fn keyUp(event: input_events.EventKeyUp) !void {
     try game_states.getPtr(current_state).keypress(event.key, event.mods, false);
 }
 
-pub fn keyChar(event: input_events.EventKeyChar) !void {
+fn keyChar(event: input_events.EventKeyChar) !void {
     const char_string: []const u8 = std.mem.asBytes(&event.codepoint);
     const encoded_string = try strings.encode(char_string, .ansi, .eeech);
     defer allocator.free(encoded_string);
@@ -305,48 +303,26 @@ pub fn keyChar(event: input_events.EventKeyChar) !void {
     try game_states.getPtr(current_state).keychar(encoded_string, event.mods);
 }
 
-pub fn mouseClick(event: input_events.EventMouseClick) !void {
+fn mouseClick(event: input_events.EventMouseClick) !void {
     try game_states.getPtr(current_state).mousepress(event.btn, event.kind);
 }
 
-pub fn mouseMove(event: input_events.EventMouseMove) !void {
+fn mouseMove(event: input_events.EventMouseMove) !void {
     try game_states.getPtr(current_state).mousemove(event.pos);
 }
 
-pub fn mouseScroll(event: input_events.EventMouseScroll) !void {
+fn mouseScroll(event: input_events.EventMouseScroll) !void {
     try game_states.getPtr(current_state).mousescroll(switch (event.direction) {
         .vertical => .{ .x = 0, .y = event.magnitude },
         .horizontal => .{ .x = event.magnitude, .y = 0 },
     });
 }
 
-pub fn notificationSend(_: system_events.EventNotificationSend) !void {
+fn notificationSend(_: system_events.EventNotificationSend) !void {
     try message_sound.play();
 }
 
-pub fn copy(event: input_events.EventClipboardCopy) !void {
-    const to_copy = try strings.encode(event.value, .eeech, .unicode);
-    defer allocator.free(to_copy);
-
-    graphics.Context.instance.window.setClipboardText(to_copy);
-}
-
-pub fn paste(_: input_events.EventClipboardPaste) !void {
-    // TODO: convert to wio
-    // if (graphics.Context.instance.window.getClipboardText()) |clipboard_text_ansi| {
-    //     const clipboard_text = try strings.encode(clipboard_text_ansi, .unicode, .eeech);
-    //     defer allocator.free(clipboard_text);
-
-    //     for (clipboard_text) |ch| {
-    //         if (ch == '\n') {
-    //             try game_states.getPtr(current_state).keypress(glfw.KeyEnter, 0, true);
-    //             try game_states.getPtr(current_state).keypress(glfw.KeyEnter, 0, false);
-    //         } else try game_states.getPtr(current_state).keychar(&.{ch}, 0);
-    //     }
-    // }
-}
-
-pub fn settingSet(event: system_events.EventSettingSet) !void {
+fn settingSet(event: system_events.EventSettingSet) !void {
     if (std.mem.eql(u8, event.setting, "wallpaper_mode")) {
         wallpaper.data.mode = .color;
 
@@ -376,7 +352,7 @@ pub fn settingSet(event: system_events.EventSettingSet) !void {
     }
 
     if (std.mem.eql(u8, event.setting, "sound_volume")) {
-        audio.instance.setVolume(@as(f32, @floatFromInt(std.fmt.parseInt(i32, event.value, 0) catch 100)) / 100.0) catch |err| {
+        Audio.setVolume(@as(f32, @floatFromInt(std.fmt.parseInt(i32, event.value, 0) catch 100)) / 100.0) catch |err| {
             log.log.warn("Failed to set volume {s} ({s})", .{ event.value, @errorName(err) });
         };
 
@@ -384,7 +360,7 @@ pub fn settingSet(event: system_events.EventSettingSet) !void {
     }
 
     if (std.mem.eql(u8, event.setting, "sound_muted")) {
-        audio.instance.setMuted(std.ascii.eqlIgnoreCase("yes", event.value)) catch |err| {
+        Audio.setMuted(std.ascii.eqlIgnoreCase("yes", event.value)) catch |err| {
             log.log.warn("Failed to set volume {s} ({s})", .{ event.value, @errorName(err) });
         };
 
@@ -395,8 +371,8 @@ pub fn settingSet(event: system_events.EventSettingSet) !void {
         const val: c_int = if (std.ascii.eqlIgnoreCase("yes", event.value)) 1 else 0;
 
         if (is_crt) {
-            graphics.Context.makeCurrent();
-            defer graphics.Context.makeNotCurrent();
+            Graphics.lock();
+            defer Graphics.unlock();
 
             const crt_shader = ShaderManager.get("crt").?;
 
@@ -410,42 +386,13 @@ pub fn settingSet(event: system_events.EventSettingSet) !void {
     }
 }
 
-pub fn cmdRunEvent(event: system_events.EventCmdRun) !void {
-    for (mail.EmailManager.instance.emails.items) |*email| {
-        if (!mail.EmailManager.instance.getEmailVisible(email, "admin@eee.org")) continue;
-
-        for (email.condition) |condition| {
-            if (condition != .shell_run) continue;
-
-            if (std.ascii.eqlIgnoreCase(condition.shell_run.cmd, event.cmd)) {
-                try mail.EmailManager.instance.setEmailComplete(email);
-            }
-        }
-    }
-}
-
-pub fn syscallRunEvent(event: system_events.EventSyscallRun) !void {
-    for (mail.EmailManager.instance.emails.items) |*email| {
-        if (!mail.EmailManager.instance.getEmailVisible(email, "admin@eee.org")) continue;
-        for (email.condition) |condition| {
-            if (condition != .sys_call) continue;
-
-            const num = condition.sys_call.id;
-
-            if (num == event.sysId) {
-                try mail.EmailManager.instance.setEmailComplete(email);
-            }
-        }
-    }
-}
-
-pub fn drawLoading(self: *LoadingState) void {
+fn drawLoading(self: *LoadingState) void {
     while (!self.done.load(.monotonic) and !paniced) {
         {
-            graphics.Context.makeCurrent();
-            defer graphics.Context.makeNotCurrent();
+            Graphics.lock();
+            defer Graphics.unlock();
 
-            if (!graphics.Context.poll())
+            if (!Graphics.poll())
                 self.done.store(true, .monotonic);
 
             if (paniced)
@@ -453,7 +400,7 @@ pub fn drawLoading(self: *LoadingState) void {
         }
 
         // render loading screen
-        self.draw(graphics.Context.instance.size) catch {};
+        self.draw(Graphics.getSize()) catch {};
 
         if (!self.done.load(.monotonic) and !paniced) {
             blit(false) catch {};
@@ -463,16 +410,17 @@ pub fn drawLoading(self: *LoadingState) void {
     }
 }
 
-pub fn displayResize(event: input_events.EventDisplayResize) !void {
-    graphics.Context.makeCurrent();
-    defer graphics.Context.makeNotCurrent();
+fn displayResize(event: input_events.EventDisplayResize) !void {
+    Graphics.lock();
+    defer Graphics.unlock();
 
-    graphics.Context.resize(@intCast(event.w), @intCast(event.h));
+    Graphics.resize(@intCast(event.w), @intCast(event.h));
 
     // clear the window
     rendered_texture.bind(.@"2d");
 
-    zgl.textureImage2D(.@"2d", 0, .rgb, @intFromFloat(graphics.Context.instance.size.w), @intFromFloat(graphics.Context.instance.size.h), .rgb, .unsigned_byte, null);
+    const graphics_size = Graphics.getSize();
+    zgl.textureImage2D(.@"2d", 0, .rgb, @intFromFloat(graphics_size.w), @intFromFloat(graphics_size.h), .rgb, .unsigned_byte, null);
 
     // Poor filtering. Needed !
     rendered_texture.parameter(.mag_filter, .linear);
@@ -481,17 +429,17 @@ pub fn displayResize(event: input_events.EventDisplayResize) !void {
     rendered_texture.parameter(.wrap_t, .clamp_to_edge);
 
     depth_render_buffer.bind(.buffer);
-    depth_render_buffer.storage(.buffer, .depth_component, @intFromFloat(graphics.Context.instance.size.w), @intFromFloat(graphics.Context.instance.size.h));
+    depth_render_buffer.storage(.buffer, .depth_component, @intFromFloat(graphics_size.w), @intFromFloat(graphics_size.h));
 }
 
-pub const panic = std.debug.FullPanic(
+const panic = std.debug.FullPanic(
     if (builtin.is_test or options.default_panic)
         std.debug.defaultPanic
     else
         fullPanic,
 );
 
-fn fullPanic(msg: []const u8, first_trace_addr: ?usize) noreturn {
+pub fn fullPanic(msg: []const u8, first_trace_addr: ?usize) noreturn {
     defer {
         log.deinit();
 
@@ -518,9 +466,9 @@ fn fullPanic(msg: []const u8, first_trace_addr: ?usize) noreturn {
     }) catch {};
 
     // no display on headless
-    if (!graphics.is_init) {
-        std.process.exit(1);
-    }
+    // if (!Graphics.is_init) {
+    //     std.process.exit(1);
+    // }
 
     // update game state
     current_state = .crash;
@@ -531,17 +479,17 @@ fn fullPanic(msg: []const u8, first_trace_addr: ?usize) noreturn {
     SpriteBatch.global.clear() catch {};
 
     while (true) {
-        graphics.Context.poll();
+        Graphics.poll();
 
         // get crash state
         const state = game_states.getPtr(.crash);
 
-        state.update(1.0 / graphics.Context.instance.refresh_rate) catch |err| {
+        state.update(1.0 / Graphics.getRefreshRate()) catch |err| {
             log.log.err("The crash state failed to update {}", .{err});
 
             break;
         };
-        state.draw(graphics.Context.instance.size) catch |err| {
+        state.draw(Graphics.getSize()) catch |err| {
             log.log.err("The crash state failed to draw {}", .{err});
 
             break;
@@ -693,7 +641,7 @@ pub fn main(init: std.process.Init) void {
     log.log.info("Process done exiting", .{});
 }
 
-pub fn runGame() !void {
+fn runGame() !void {
     if (options.is_steam) {
         if (steam.restartIfNeeded(.this_app)) {
             log.log.err("Steam requires a restart, doing so", .{});
@@ -711,8 +659,6 @@ pub fn runGame() !void {
 
     log.log.info("SandEEE " ++ strings.SANDEEE_VERSION_TEXT, .{});
 
-    system.syscalls.main_font = &main_font;
-
     // init graphics
     var graphics_loader: Loader = try .init(loaders.Graphics{
         .fullscreen = fullscreen_mode != .disabled,
@@ -722,15 +668,14 @@ pub fn runGame() !void {
     var texture_manager_loader: Loader = try .init(loaders.ResourceManager(Texture){});
     try texture_manager_loader.require(&graphics_loader);
 
+    var font_manager_loader: Loader = try .init(loaders.ResourceManager(Font){});
+    try font_manager_loader.require(&graphics_loader);
+
     var shader_manager_loader: Loader = try .init(loaders.ResourceManager(Shader){});
     try shader_manager_loader.require(&graphics_loader);
 
-    // setup fonts deinit
-    bios_font.setup = false;
-    main_font.setup = false;
-
-    var blip_sound: audio.Sound = undefined;
-    var select_sound: audio.Sound = undefined;
+    var blip_sound: Audio.Sound = undefined;
+    var select_sound: Audio.Sound = undefined;
 
     var audio_loader: Loader = try .init(loaders.Audio{});
     var blip_sound_loader: Loader = try .init(loaders.Sound{
@@ -837,7 +782,6 @@ pub fn runGame() !void {
     // fonts
     var font_loader: Loader = try .init(loaders.Font{
         .data = .{ .mem = BIOS_FONT_DATA },
-        .output = &bios_font,
         .name = "bios",
     });
     try font_loader.require(&graphics_loader);
@@ -857,7 +801,7 @@ pub fn runGame() !void {
     defer unloader.run();
 
     // start setup states
-    graphics.Context.makeCurrent();
+    Graphics.lock();
 
     // enable crt by default
     {
@@ -888,13 +832,14 @@ pub fn runGame() !void {
         rendered_texture.parameter(.wrap_s, .clamp_to_edge);
         rendered_texture.parameter(.wrap_t, .clamp_to_edge);
 
-        zgl.textureImage2D(.@"2d", 0, .rgb, @intFromFloat(graphics.Context.instance.size.w), @intFromFloat(graphics.Context.instance.size.h), .rgb, .unsigned_byte, null);
+        const graphics_size = Graphics.getSize();
+        zgl.textureImage2D(.@"2d", 0, .rgb, @intFromFloat(graphics_size.w), @intFromFloat(graphics_size.h), .rgb, .unsigned_byte, null);
 
         // create depth texture
         depth_render_buffer = zgl.genRenderbuffer();
         depth_render_buffer.bind(.buffer);
 
-        depth_render_buffer.storage(.buffer, .depth_component, @intFromFloat(graphics.Context.instance.size.w), @intFromFloat(graphics.Context.instance.size.h));
+        depth_render_buffer.storage(.buffer, .depth_component, @intFromFloat(graphics_size.w), @intFromFloat(graphics_size.h));
 
         framebuffer_name.renderbuffer(.buffer, .depth, .buffer, depth_render_buffer);
         framebuffer_name.texture(.buffer, .color0, rendered_texture, 0);
@@ -906,19 +851,18 @@ pub fn runGame() !void {
     }
 
     // give spritebatch size
-    SpriteBatch.global.size = &graphics.Context.instance.size;
+    SpriteBatch.global.size = Graphics.getSizePtr();
 
     // done states setup
-    graphics.Context.makeNotCurrent();
+    Graphics.unlock();
 
     wallpaper = .atlas("wall", .{
-        .dims = &graphics.Context.instance.size,
+        .dims = Graphics.getSizePtr(),
         .mode = .center,
     });
 
     // disks state
     var gs_disks = DiskState{
-        .face = &bios_font,
         .disk = &disk,
         .blip_sound = &blip_sound,
         .select_sound = &select_sound,
@@ -930,7 +874,6 @@ pub fn runGame() !void {
 
     // loading state
     var gs_loading = LoadingState{
-        .face = &main_font,
         .logout_sound = &logout_sound,
         .message_sound = &message_sound,
         .logo_sprite = .atlas("logo", .{
@@ -946,7 +889,6 @@ pub fn runGame() !void {
 
     // windowed state
     var gs_windowed = WindowedState{
-        .face = &main_font,
         .shell = .{
             .root = .root,
         },
@@ -966,7 +908,7 @@ pub fn runGame() !void {
         .wallpaper = &wallpaper,
         .bar = .atlas("bar", .{
             .height = 38,
-            .screendims = &graphics.Context.instance.size,
+            .screendims = Graphics.getSizePtr(),
             .shell = .{
                 .root = .home,
             },
@@ -976,7 +918,6 @@ pub fn runGame() !void {
     // crashed state
     const gs_crash = try allocator.create(CrashState);
     gs_crash.* = .{
-        .face = &bios_font,
         .message = &error_message,
         .prev_state = &error_state,
         .sad_sprite = .atlas("sad", .{
@@ -987,7 +928,6 @@ pub fn runGame() !void {
 
     // install state
     var gs_install = InstallState{
-        .face = &bios_font,
         .select_sound = &select_sound,
         .load_sprite = .atlas("white", .{
             .source = .{ .w = 1, .h = 1 },
@@ -997,14 +937,12 @@ pub fn runGame() !void {
 
     // logout state
     var gs_logout = LogoutState{
-        .face = &bios_font,
         .logout_sound = &logout_sound,
         .wallpaper = &wallpaper,
     };
 
     // recovery state
     var gsRecovery = RecoveryState{
-        .face = &bios_font,
         .blip_sound = &blip_sound,
         .select_sound = &select_sound,
     };
@@ -1017,15 +955,15 @@ pub fn runGame() !void {
     events.EventManager.event_key_down.attach(keyDown);
     events.EventManager.event_key_up.attach(keyUp);
     events.EventManager.event_key_char.attach(keyChar);
-    events.EventManager.event_clipboard_copy.attach(copy);
-    events.EventManager.event_clipboard_paste.attach(paste);
+    events.EventManager.event_clipboard_copy.attach(Graphics.copyEvent);
+    events.EventManager.event_clipboard_paste.attach(Graphics.pasteEvent);
 
     // add system event handlers
     events.EventManager.event_setting_set.attach(settingSet);
     events.EventManager.event_state_change.attach(stateChange);
     events.EventManager.event_notification_send.attach(notificationSend);
-    events.EventManager.event_cmd_run.attach(cmdRunEvent);
-    events.EventManager.event_syscall_run.attach(syscallRunEvent);
+    events.EventManager.event_cmd_run.attach(Mail.cmdRunEvent);
+    events.EventManager.event_syscall_run.attach(Mail.syscallRunEvent);
 
     // setup game states
     game_states.set(.disks, states.GameState.init(&gs_disks));
@@ -1047,7 +985,7 @@ pub fn runGame() !void {
     var last_tick: std.Io.Timestamp = std.Io.Clock.awake.now(util.io);
     var last_frame_end: std.Io.Timestamp = std.Io.Clock.awake.now(util.io);
 
-    log.log.info("Target fps = {}", .{graphics.Context.instance.refresh_rate});
+    log.log.info("Target fps = {}", .{Graphics.getRefreshRate()});
 
     const hidden: bool = false;
 
@@ -1061,10 +999,10 @@ pub fn runGame() !void {
         // pause the game on minimize
         if (!hidden) {
             // update the game state
-            try state.update(@max(1 / graphics.Context.instance.refresh_rate, @as(f32, @floatFromInt(Vm.Manager.last_frame_time.toMilliseconds())) / std.time.ms_per_s));
+            try state.update(@max(1 / Graphics.getRefreshRate(), @as(f32, @floatFromInt(Vm.Manager.last_frame_time.toMilliseconds())) / std.time.ms_per_s));
 
             // get tris
-            try state.draw(graphics.Context.instance.size);
+            try state.draw(Graphics.getSize());
         }
 
         // track fps
@@ -1087,14 +1025,14 @@ pub fn runGame() !void {
                 counter.idx += 1;
             }
 
-            try Vm.Manager.instance.runGc();
+            try Vm.Manager.runGc();
 
             // (ms / 1) / (ms / s) = s / 1
             final_fps = fps / @as(f32, @floatFromInt(since_last_tick.toMilliseconds())) * std.time.ms_per_s;
-            if (Vm.Manager.instance.vms.count() != 0 and final_fps != 0) {
+            if (Vm.Manager.getCount() != 0 and final_fps != 0) {
                 // TODO: move these into settings
-                if (final_fps < graphics.Context.instance.refresh_rate - 10.0) Vm.Manager.vm_time -= 0.01;
-                if (final_fps > graphics.Context.instance.refresh_rate + 1.0) Vm.Manager.vm_time += 0.01;
+                if (final_fps < Graphics.getRefreshRate() - 10.0) Vm.Manager.vm_time -= 0.01;
+                if (final_fps > Graphics.getRefreshRate() + 1.0) Vm.Manager.vm_time += 0.01;
 
                 // limit goals for auto vm time calibration
                 Vm.Manager.vm_time = std.math.clamp(Vm.Manager.vm_time, 0.1, 0.9);
@@ -1104,8 +1042,8 @@ pub fn runGame() !void {
         }
 
         // get the time & update
-        graphics.Context.poll();
-        while (graphics.Context.instance.events.pop()) |event| {
+        Graphics.poll();
+        while (Graphics.nextEvent()) |event| {
             try input_events.processEvent(event);
 
             switch (event) {
@@ -1144,7 +1082,7 @@ pub fn runGame() !void {
     log.log.info("Exiting game", .{});
 
     // deinit vm manager
-    Vm.Manager.instance.deinit();
+    Vm.Manager.deinit();
 
     log.log.debug("VmManager deinit", .{});
 

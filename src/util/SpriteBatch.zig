@@ -133,7 +133,7 @@ scissor: ?Rect = null,
 queue_lock: std.Io.Mutex = .init,
 quad: zgl.Buffer = .invalid,
 
-size: *Size = undefined,
+size: *const Size = undefined,
 
 const quadVerts = [_]zgl.Float{
     0.0, 1.0,

@@ -21,14 +21,15 @@ const Vec3 = math.Vec3;
 const Sprite = drawers.Sprite;
 
 const ShaderManager = util.ShaderManager;
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const Texture = util.Texture;
 const Shader = util.Shader;
+const Audio = util.Audio;
 const Font = util.Font;
 const allocator = util.allocator;
 const graphics = util.graphics;
 const storage = util.storage;
-const audio = util.audio;
 const log = util.log;
 
 const Shell = system.Shell;
@@ -72,14 +73,12 @@ pub var no_load_thread: bool = false;
 
 wait: f32 = LOAD_WAIT,
 load_progress: f32 = 0,
-login_sound: audio.Sound = undefined,
+login_sound: Audio.Sound = undefined,
 load_done: std.atomic.Value(bool) = undefined,
 anim_done: std.atomic.Value(bool) = undefined,
 load_error: ?[]const u8 = null,
-logout_sound: *audio.Sound,
-message_sound: *audio.Sound,
-
-face: *Font,
+logout_sound: *Audio.Sound,
+message_sound: *Audio.Sound,
 
 logo_sprite: Sprite,
 load_sprite: Sprite,
@@ -132,8 +131,7 @@ fn loadThread(in_self: *GSLoading, load_error: *?[]const u8) void {
                 .data = .{
                     .path = font_path,
                 },
-                .output = self.face,
-                .name = "ui",
+                .name = "main",
             });
 
             try face.require(&settings);

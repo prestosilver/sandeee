@@ -16,13 +16,11 @@ const strings = sandeee_data.strings;
 
 const USE_POSIX = builtin.target.os.tag == .linux;
 
-// TODO: Should not use std.Io.File.Writer here rather Std.Io.Terminal
-
-pub fn write_console(stdout: *std.Io.File.Writer, input: []const u8) !void {
+pub fn write_console(stdout: std.Io.Terminal, input: []const u8) !void {
     const text = try sandeee_data.strings.encode(input, .eeech, .ansi);
     defer allocator.free(text);
 
-    try stdout.interface.writeAll(text);
+    try stdout.writer.writeAll(text);
 }
 
 pub var is_headless = false;
@@ -127,7 +125,10 @@ pub fn main(cmd: []const u8, comptime exit_fail: bool, logging: ?*std.Io.File.Wr
     var stdout_file: std.Io.File = .stdout();
     var stdout_file_writer = stdout_file.writer(util.io, &.{});
 
-    const stdout: *std.Io.File.Writer = logging orelse &stdout_file_writer;
+    const stdout: std.Io.Terminal = .{
+        .writer = if (logging) |l| &l.interface else &stdout_file_writer.interface,
+        .mode = try .detect(util.io, .stdout(), false, false),
+    };
 
     const stdin_file: std.Io.File = .stdin();
 
@@ -166,7 +167,7 @@ pub fn main(cmd: []const u8, comptime exit_fail: bool, logging: ?*std.Io.File.Wr
         Vm.Manager.last_frame_time = .fromMilliseconds(100);
 
         if (main_shell.vm != null) {
-            try Vm.Manager.instance.update();
+            try Vm.Manager.update();
 
             // setup vm data for update
             const result_data = try main_shell.getVMResult();
@@ -233,11 +234,11 @@ pub fn main(cmd: []const u8, comptime exit_fail: bool, logging: ?*std.Io.File.Wr
                     },
                     else => {
                         if (std.ascii.isControl(ch)) {
-                            try stdout.interface.print("\\X{X:02}", .{ch});
+                            try stdout.writer.print("\\X{X:02}", .{ch});
                             try input_buffer.append(ch);
                         } else {
                             //try write_console(stdout, &.{ch});
-                            try stdout.interface.print("{c}", .{ch});
+                            try stdout.writer.print("{c}", .{ch});
                             try input_buffer.append(ch);
                         }
                     },
@@ -255,11 +256,11 @@ pub fn main(cmd: []const u8, comptime exit_fail: bool, logging: ?*std.Io.File.Wr
 
         if (command.len != 0) write_result: {
             if (!got_input)
-                try stdout.interface.print("{s}\n", .{command});
+                try stdout.writer.print("{s}\n", .{command});
 
             const result = main_shell.run(command) catch |err| {
-                try stdout.interface.print("Error: {s}\n", .{@errorName(err)});
-                try stdout.interface.print("In {s}\n", .{command});
+                try stdout.writer.print("Error: {s}\n", .{@errorName(err)});
+                try stdout.writer.print("In {s}\n", .{command});
 
                 if (exit_fail) return err;
 
@@ -315,7 +316,7 @@ test "Headless scripts" {
     while (try iter.next(std.testing.io)) |entry| {
         if (entry.kind != .file) continue;
 
-        try Vm.Manager.instance.runGc();
+        try Vm.Manager.runGc();
 
         std.Io.Dir.cwd().deleteFile(std.testing.io, "zig-out/bin/disks/headless.eee") catch {};
 
@@ -349,11 +350,11 @@ test "Headless scripts" {
             try logging.interface.writeAll("Success!\n\n");
         }
 
-        try Vm.Manager.instance.runGc();
+        try Vm.Manager.runGc();
     }
 
-    try Vm.Manager.instance.runGc();
-    Vm.Manager.instance.deinit();
+    try Vm.Manager.runGc();
+    Vm.Manager.deinit();
 
     if (err) |result_err| {
         return result_err;

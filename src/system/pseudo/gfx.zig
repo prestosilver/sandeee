@@ -20,9 +20,9 @@ const VmWindow = windows.Vm;
 
 const TextureManager = util.TextureManager;
 const SpriteBatch = util.SpriteBatch;
+const Graphics = util.Graphics;
 const Texture = util.Texture;
 const allocator = util.allocator;
-const graphics = util.graphics;
 const log = util.log;
 
 const EventManager = events.EventManager;
@@ -39,8 +39,8 @@ pub const new = struct {
         result[0] = texture_idx;
 
         {
-            graphics.Context.makeCurrent();
-            defer graphics.Context.makeNotCurrent();
+            Graphics.lock();
+            defer Graphics.unlock();
 
             try TextureManager.put(result, Texture.init());
         }
@@ -97,8 +97,8 @@ pub const pixel = struct {
 
 pub const destroy = struct {
     pub fn write(data: []const u8, _: ?*Vm) files.FileError!void {
-        graphics.Context.makeCurrent();
-        defer graphics.Context.makeNotCurrent();
+        Graphics.lock();
+        defer Graphics.unlock();
 
         const idx = data[0];
         TextureManager.remove(&.{idx});

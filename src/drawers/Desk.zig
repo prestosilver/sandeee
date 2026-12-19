@@ -16,16 +16,17 @@ const Rect = math.Rect;
 
 const popups = windows.popups;
 
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const VertArray = util.VertArray;
+const Graphics = util.Graphics;
 const Shader = util.Shader;
 const Font = util.Font;
 const allocator = util.allocator;
-const graphics = util.graphics;
 
 const Shell = system.Shell;
 const files = system.files;
-const config = system.config;
+const Config = system.Config;
 
 const EventManager = events.EventManager;
 const window_events = events.windows;
@@ -62,14 +63,14 @@ pub const DeskData = struct {
     pub fn updatePos(pos: *Vec2) void {
         pos.y += 1;
 
-        if (pos.y * SPACING.h > graphics.Context.instance.size.h) {
+        if (pos.y * SPACING.h > Graphics.getSize().h) {
             pos.y = 0;
             pos.x += 1;
         }
     }
 
     pub fn checkIconSkip(name: []const u8) bool {
-        if (config.SettingManager.instance.getBool("explorer_hidden") orelse false) return true;
+        if (Config.getBool("explorer_hidden") orelse false) return true;
 
         const idx = std.mem.lastIndexOf(u8, name, "/") orelse 0;
 
@@ -146,10 +147,11 @@ pub const DeskData = struct {
                             .popup = .atlas("win", .{
                                 .title = "File Picker",
                                 .source = .{ .w = 1, .h = 1 },
-                                .pos = Rect.initCentered(.{
-                                    .w = graphics.Context.instance.size.w,
-                                    .h = graphics.Context.instance.size.h,
-                                }, 350, 125),
+                                .pos = Rect.initCentered(
+                                    .fromSizeVec(Graphics.getSize(), .{}),
+                                    350,
+                                    125,
+                                ),
                                 .contents = Popup.Data.PopupContents.init(adds),
                             }),
                         });
@@ -257,8 +259,10 @@ pub const DeskData = struct {
         });
     }
 
-    pub fn addText(_: *DeskData, font: *Font) !void {
-        const text_color = graphics.Context.instance.color.contrast();
+    pub fn addText(_: *DeskData) !void {
+        const text_color = Graphics.getClearColor().contrast();
+
+        const font = FontManager.get("main").?;
 
         var position = Vec2{};
 

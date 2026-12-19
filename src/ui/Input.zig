@@ -277,6 +277,8 @@ pub fn onEvent(element: *Element, event: *Event, _: *anyopaque) bool {
                         self.sel_start = self.cursor + 1;
 
                     self.sel_end = self.cursor;
+
+                    return true;
                 },
                 .right => {
                     // TODO: skip
@@ -290,6 +292,8 @@ pub fn onEvent(element: *Element, event: *Event, _: *anyopaque) bool {
                         self.sel_start = self.cursor - 1;
 
                     self.sel_end = self.cursor;
+
+                    return true;
                 },
                 // TODO: key home
                 // TODO: key end
@@ -297,12 +301,16 @@ pub fn onEvent(element: *Element, event: *Event, _: *anyopaque) bool {
                     if (element.flags.enabled) {
                         self.delete(.backward);
                         context.dispatchChange(element, .{ .text = self.input.items });
+
+                        return true;
                     }
                 },
                 .delete => {
                     if (element.flags.enabled) {
                         self.delete(.forward);
                         context.dispatchChange(element, .{ .text = self.input.items });
+
+                        return true;
                     }
                 },
                 .enter => {
@@ -316,6 +324,8 @@ pub fn onEvent(element: *Element, event: *Event, _: *anyopaque) bool {
                         self.sel_start = 0;
                         self.sel_end = self.input.items.len;
                         self.cursor = self.sel_end;
+
+                        return true;
                     }
                 },
                 // TODO: ctrl c

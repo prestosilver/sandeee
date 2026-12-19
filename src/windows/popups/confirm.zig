@@ -14,6 +14,7 @@ const Vec2 = math.Vec2;
 const Color = math.Color;
 
 const ShaderManager = util.ShaderManager;
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const Shader = util.Shader;
 const Font = util.Font;
@@ -95,7 +96,9 @@ pub const PopupConfirm = struct {
 
     single_width: f32 = 1,
 
-    pub fn draw(self: *Self, bnds: Rect, font: *Font) !void {
+    pub fn draw(self: *Self, bnds: Rect) !void {
+        const font = FontManager.get("main").?;
+
         const midy = bnds.y + bnds.h / 2;
 
         try font.draw(.{

@@ -21,6 +21,7 @@ const Size = math.Size;
 const Color = math.Color;
 
 const ShaderManager = util.ShaderManager;
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const Texture = util.Texture;
 const Shader = util.Shader;
@@ -28,7 +29,7 @@ const Font = util.Font;
 const allocator = util.allocator;
 const log = util.log;
 
-const config = system.config;
+const Config = system.Config;
 const files = system.files;
 
 const EventManager = events.EventManager;
@@ -56,7 +57,9 @@ const SettingsData = struct {
 
     value: []const u8,
 
-    pub fn draw(self: *Self, bnds: *Rect, font: *Font, _: *Window.Data.WindowContents.WindowProps) !void {
+    pub fn draw(self: *Self, bnds: *Rect, _: *Window.Data.WindowContents.WindowProps) !void {
+        const font = FontManager.get("main").?;
+
         self.bnds = bnds.*;
 
         if (self.focused_pane) |focused| {
@@ -79,7 +82,7 @@ const SettingsData = struct {
                 }
 
                 // draw value
-                const value = config.SettingManager.instance.get(item.key);
+                const value = Config.get(item.key);
                 if (value) |val| {
                     try font.draw(.{
                         .text = val,
@@ -157,20 +160,20 @@ const SettingsData = struct {
 
     pub fn submit(val: []const u8, popup_data: *anyopaque) !void {
         const self: *Self = @ptrCast(@alignCast(popup_data));
-        try config.SettingManager.instance.set(self.value, val);
-        try config.SettingManager.instance.save();
+        try Config.set(self.value, val);
+        try Config.save();
     }
 
     pub fn submitFile(val: ?*files.File, popup_data: *anyopaque) !void {
         const self: *Self = @ptrCast(@alignCast(popup_data));
-        try config.SettingManager.instance.set(self.value, val.?.name);
-        try config.SettingManager.instance.save();
+        try Config.set(self.value, val.?.name);
+        try Config.save();
     }
 
     pub fn submitFolder(val: ?*files.Folder, popup_data: *anyopaque) !void {
         const self: *Self = @ptrCast(@alignCast(popup_data));
-        try config.SettingManager.instance.set(self.value, val.?.name);
-        try config.SettingManager.instance.save();
+        try Config.set(self.value, val.?.name);
+        try Config.save();
     }
 
     pub fn move(self: *Self, x: f32, y: f32) void {
@@ -185,7 +188,7 @@ const SettingsData = struct {
                     switch (item.kind) {
                         .string, .dropdown, .slider => {
                             if (btn == .left) {
-                                self.value = config.SettingManager.instance.get(item.key) orelse "";
+                                self.value = Config.get(item.key) orelse "";
                                 const adds = try allocator.create(popups.textpick.PopupTextPick);
                                 adds.* = .{
                                     .text = .fromOwnedSlice(allocator, try allocator.dupe(u8, self.value)),
@@ -208,7 +211,7 @@ const SettingsData = struct {
                         },
                         .file => {
                             if (btn == .left) {
-                                self.value = config.SettingManager.instance.get(item.key) orelse "";
+                                self.value = Config.get(item.key) orelse "";
                                 const adds = try allocator.create(popups.filepick.PopupFilePick);
                                 adds.* = .{
                                     .path = .fromOwnedSlice(allocator, try allocator.dupe(u8, self.value)),
@@ -230,7 +233,7 @@ const SettingsData = struct {
                         },
                         .folder => {
                             if (btn == .left) {
-                                self.value = config.SettingManager.instance.get(item.key) orelse "";
+                                self.value = Config.get(item.key) orelse "";
                                 const adds = try allocator.create(popups.folderpick.PopupFolderPick);
                                 adds.* = .{
                                     .path = .fromOwnedSlice(allocator, try allocator.dupe(u8, self.value)),

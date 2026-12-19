@@ -12,13 +12,14 @@ const math = @import("../math.zig");
 
 const Sprite = drawers.Sprite;
 
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const DiskSorter = util.DiskSorter;
+const Graphics = util.Graphics;
 const Shader = util.Shader;
 const Font = util.Font;
 const allocator = util.allocator;
-const graphics = util.graphics;
-const audio = util.audio;
+const Audio = util.Audio;
 
 const Color = math.Color;
 const Vec2 = math.Vec2;
@@ -39,9 +40,8 @@ const RecoveryChoice = struct {
     disk: []const u8 = "",
 };
 
-face: *Font,
-blip_sound: *audio.Sound,
-select_sound: *audio.Sound,
+blip_sound: *Audio.Sound,
+select_sound: *Audio.Sound,
 
 sel: usize = 0,
 disks: std.array_list.Managed([]const u8) = .init(allocator),
@@ -58,7 +58,7 @@ pub fn sortRecoveryLt(_: void, a: RecoveryChoice, b: RecoveryChoice) bool {
 }
 
 pub fn setup(self: *GSRecovery) !void {
-    graphics.Context.instance.color = .{ .r = 0, .g = 0, .b = 0.3333 };
+    Graphics.setClearColor(.{ .r = 0, .g = 0, .b = 0.3333 });
 
     self.sel = 0;
     self.sub_sel = null;
@@ -177,20 +177,22 @@ const CONFIRM = [_][*:0]const u8{
 pub fn draw(self: *GSRecovery, _: Size) !void {
     var y: f32 = 100;
 
+    const font = FontManager.get("bios").?;
+
     const title_text = "BootEEE v_" ++ strings.BOOTEEE_VERSION_TEXT;
-    try self.face.draw(.{
+    try font.draw(.{
         .text = title_text,
         .pos = .{ .x = 100, .y = y },
         .color = .{ .r = 1, .g = 1, .b = 1 },
     });
-    y += self.face.size * 1;
+    y += font.size * 1;
 
-    try self.face.draw(.{
+    try font.draw(.{
         .text = self.status,
         .pos = .{ .x = 100, .y = y },
         .color = .{ .r = 1, .g = 1, .b = 1 },
     });
-    y += self.face.size * 2;
+    y += font.size * 2;
 
     if (self.confirm_sel) |confirm_sel| {
         const prompt = if (self.sub_sel) |sub_sel|
@@ -201,12 +203,12 @@ pub fn draw(self: *GSRecovery, _: Size) !void {
         else
             unreachable;
 
-        try self.face.draw(.{
+        try font.draw(.{
             .text = prompt,
             .pos = .{ .x = 100, .y = y },
             .color = TEXT_COLOR,
         });
-        y += self.face.size * 1;
+        y += font.size * 1;
 
         const lines: [2][]u8 = .{
             try allocator.print("  {s}", .{CONFIRM[0]}),
@@ -220,12 +222,12 @@ pub fn draw(self: *GSRecovery, _: Size) !void {
         for (lines) |line| {
             defer allocator.free(line);
 
-            try self.face.draw(.{
+            try font.draw(.{
                 .text = line,
                 .pos = .{ .x = 100, .y = y },
                 .color = TEXT_COLOR,
             });
-            y += self.face.size * 1;
+            y += font.size * 1;
         }
     } else if (self.sub_sel) |sub_sel| {
         for (self.recovery_choices.items, 0..) |choice, idx| {
@@ -236,12 +238,12 @@ pub fn draw(self: *GSRecovery, _: Size) !void {
                 line[0] = '>';
             }
 
-            try self.face.draw(.{
+            try font.draw(.{
                 .text = line,
                 .pos = .{ .x = 100, .y = y },
                 .color = TEXT_COLOR,
             });
-            y += self.face.size * 1;
+            y += font.size * 1;
         }
     } else if (self.disks.items.len != 0) {
         for (self.disks.items, 0..) |disk, idx| {
@@ -252,12 +254,12 @@ pub fn draw(self: *GSRecovery, _: Size) !void {
                 line[0] = '>';
             }
 
-            try self.face.draw(.{
+            try font.draw(.{
                 .text = line,
                 .pos = .{ .x = 100, .y = y },
                 .color = TEXT_COLOR,
             });
-            y += self.face.size * 1;
+            y += font.size * 1;
         }
     }
 }

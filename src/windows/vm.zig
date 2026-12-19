@@ -21,13 +21,14 @@ const Size = math.Size;
 const Color = math.Color;
 
 const ShaderManager = util.ShaderManager;
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const VertArray = util.VertArray;
+const Graphics = util.Graphics;
 const Texture = util.Texture;
 const Shader = util.Shader;
 const Font = util.Font;
 const allocator = util.allocator;
-const graphics = util.graphics;
 const log = util.log;
 
 const Vm = system.Vm;
@@ -50,8 +51,6 @@ pub const VMData = struct {
 
     spritebatch: SpriteBatch,
     size: Size,
-
-    font: ?*Font = null,
 
     id: WindowId,
     shader: *Shader,
@@ -100,10 +99,9 @@ pub const VMData = struct {
     }
 
     pub fn addText(self: *VMData, dst: Vec2, text: []const u8) !void {
-        if (self.font == null)
-            return;
+        const font = FontManager.get("main").?;
 
-        try self.font.?.draw(
+        try font.draw(
             .{
                 .batch = &self.spritebatch,
                 .pos = dst,
@@ -114,8 +112,8 @@ pub const VMData = struct {
 
     pub fn flip(self: *VMData) !void {
         {
-            graphics.Context.makeCurrent();
-            defer graphics.Context.makeNotCurrent();
+            Graphics.lock();
+            defer Graphics.unlock();
 
             if (self.texture.size.w != self.size.w or
                 self.texture.size.h != self.size.h)
@@ -151,10 +149,10 @@ pub const VMData = struct {
 
             self.framebuffer.bind(.buffer);
 
-            const old_size = graphics.Context.instance.size;
-            defer graphics.Context.resize(@intFromFloat(old_size.w), @intFromFloat(old_size.h));
+            const old_size = Graphics.getSize();
+            defer Graphics.resize(@intFromFloat(old_size.w), @intFromFloat(old_size.h));
 
-            graphics.Context.resize(@intFromFloat(self.size.w), @intFromFloat(self.size.h));
+            Graphics.resize(@intFromFloat(self.size.w), @intFromFloat(self.size.h));
 
             try self.spritebatch.render();
         }
@@ -172,7 +170,9 @@ pub const VMData = struct {
         });
     }
 
-    pub fn draw(self: *Self, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
+    pub fn draw(self: *Self, bnds: *Rect, props: *Window.Data.WindowContents.WindowProps) !void {
+        const font = FontManager.get("main").?;
+
         props.close = self.tags.should_close;
         self.tags.title_ptr = &props.info.name;
 
@@ -214,8 +214,6 @@ pub const VMData = struct {
 
             self.tags.color = null;
         }
-
-        self.font = font;
 
         try SpriteBatch.global.draw(Sprite, &.override(self.texture, .{
             .source = .{ .y = 1, .w = 1, .h = -1 },
@@ -313,8 +311,8 @@ pub const VMData = struct {
         self.texture.deinit();
 
         {
-            graphics.Context.makeCurrent();
-            defer graphics.Context.makeNotCurrent();
+            Graphics.lock();
+            defer Graphics.unlock();
 
             self.framebuffer.delete();
             self.renderbuffer.delete();
@@ -329,8 +327,8 @@ pub fn init() !Window.Data.WindowContents {
     const self = try allocator.create(VMData);
 
     {
-        graphics.Context.makeCurrent();
-        defer graphics.Context.makeNotCurrent();
+        Graphics.lock();
+        defer Graphics.unlock();
 
         const texture: zgl.Texture = zgl.genTexture();
         errdefer texture.delete();

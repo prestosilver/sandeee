@@ -21,6 +21,7 @@ const Size = math.Size;
 const Color = math.Color;
 
 const ShaderManager = util.ShaderManager;
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const Texture = util.Texture;
 const Shader = util.Shader;
@@ -43,11 +44,9 @@ pub const UpdateData = struct {
 
     ui_data: ui.Context.Wrapper(@import("update.zon")) = undefined,
 
-    pub fn draw(self: *Self, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
+    pub fn draw(self: *Self, bnds: *Rect, props: *Window.Data.WindowContents.WindowProps) !void {
         props.no_min = true;
         props.no_close = true;
-
-        self.ui_data.context.font = font;
 
         props.clear_color = .gray(0.75);
 
@@ -84,7 +83,7 @@ pub const UpdateData = struct {
 };
 
 fn clickUpdate(_: *ui.Element, _: *ui.Context.Event, _: *anyopaque) bool {
-    const idx = std.mem.lastIndexOf(u8, files.root_out.?, "/") orelse unreachable;
+    const idx = std.mem.lastIndexOf(u8, files.root_out.?, "/").?;
     LogoutState.target_file = allocator.dupe(u8, files.root_out.?[idx + 1 ..]) catch unreachable;
     LogoutState.target = .update;
     events.EventManager.event_state_change.send(.{ .target_state = .logout }) catch unreachable;
@@ -98,9 +97,9 @@ pub fn init() !Window.Data.WindowContents {
     self.* = .{};
     self.ui_data.init(
         &SpriteBatch.global,
-        ShaderManager.get("base") orelse unreachable,
-        undefined,
-        ShaderManager.get("font") orelse unreachable,
+        ShaderManager.get("base").?,
+        FontManager.get("main").?,
+        ShaderManager.get("font").?,
         .{ .x = 600, .y = 350 },
     );
 

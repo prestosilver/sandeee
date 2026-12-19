@@ -1,5 +1,3 @@
-// TODO: split to timing manager
-
 const std = @import("std");
 const builtin = @import("builtin");
 
@@ -12,10 +10,9 @@ const log = util.log;
 const Vm = system.Vm;
 const files = system.files;
 
-const Self = @This();
+const Manager = @This();
 
 pub var vm_time: f64 = 0.9;
-pub var instance: Self = .{};
 
 // fps tracking
 pub var last_frame_time: std.Io.Duration = .zero;
@@ -32,10 +29,10 @@ pub const Handle = enum(u32) {
     }
 };
 
-threads: std.array_list.Managed(std.Thread) = .init(allocator),
-vms: std.AutoHashMap(Handle, Vm) = .init(allocator),
-results: std.AutoHashMap(Handle, VMResult) = .init(allocator),
-vm_index: Handle = @fromBackingInt(@intCast(0)),
+var threads: std.ArrayList(std.Thread) = .empty;
+var vms: std.AutoHashMap(Handle, Vm) = .init(allocator);
+var results: std.AutoHashMap(Handle, VMResult) = .init(allocator);
+var vm_index: Handle = @fromBackingInt(@intCast(0));
 
 pub const VMResult = struct {
     data: ?std.array_list.Managed(u8) = null,
@@ -82,42 +79,42 @@ pub const VMResult = struct {
 };
 
 pub fn logout() !void {
-    var iter = instance.vms.iterator();
+    var iter = vms.iterator();
 
     while (iter.next()) |entry| {
         entry.value_ptr.*.deinit();
-        _ = instance.vms.remove(entry.key_ptr.*);
+        _ = vms.remove(entry.key_ptr.*);
     }
 }
 
-pub fn deinit(self: *Self) void {
+pub fn deinit() void {
     {
-        var iter = instance.vms.iterator();
+        var iter = vms.iterator();
 
         while (iter.next()) |entry| {
             entry.value_ptr.*.deinit();
-            _ = instance.vms.remove(entry.key_ptr.*);
+            _ = vms.remove(entry.key_ptr.*);
         }
 
-        self.vms.clearAndFree();
+        vms.clearAndFree();
     }
 
     {
-        var iter = self.results.iterator();
+        var iter = results.iterator();
 
         while (iter.next()) |item| {
             item.value_ptr.deinit();
         }
 
-        self.results.clearAndFree();
+        results.clearAndFree();
     }
 
     {
-        for (self.threads.items) |item| {
+        for (threads.items) |item| {
             item.join();
         }
 
-        self.threads.clearAndFree();
+        threads.clearAndFree(allocator);
     }
 
     Vm.Pool.deinit();
@@ -130,15 +127,15 @@ pub const VMStats = struct {
     last_exec: usize,
 };
 
-pub fn getStats(self: *Self) ![]VMStats {
-    const results = try allocator.alloc(VMStats, self.vms.count());
+pub fn getStats() ![]VMStats {
+    const result_values = try allocator.alloc(VMStats, vms.count());
 
-    var iter = self.vms.iterator();
+    var iter = vms.iterator();
     var idx: usize = 0;
 
     while (iter.next()) |entry| : (idx += 1) {
         const vm_instance = entry.value_ptr;
-        results[idx] = .{
+        result_values[idx] = .{
             .id = entry.key_ptr.*,
             .name = try allocator.dupe(u8, vm_instance.name),
             .meta_usage = try vm_instance.getMetaUsage(),
@@ -146,13 +143,13 @@ pub fn getStats(self: *Self) ![]VMStats {
         };
     }
 
-    return results;
+    return result_values;
 }
 
-pub fn spawn(self: *Self, root: files.FolderLink, params: []const u8, code: []const u8) !Handle {
-    const id = self.vm_index;
+pub fn spawn(root: files.FolderLink, params: []const u8, code: []const u8) !Handle {
+    const id = vm_index;
 
-    self.vm_index = self.vm_index.inc();
+    vm_index = vm_index.inc();
 
     const count = std.mem.count(u8, params, " ");
     const input = try allocator.alloc([]const u8, count + 1);
@@ -171,17 +168,17 @@ pub fn spawn(self: *Self, root: files.FolderLink, params: []const u8, code: []co
         return err;
     };
 
-    try self.vms.put(id, vm_instance);
+    try vms.put(id, vm_instance);
 
     log.debug("Spawned vm #{}", .{@backingInt(id)});
 
     return id;
 }
 
-pub fn destroy(self: *Self, handle: Handle) void {
-    if (self.vms.getPtr(handle)) |entry| {
+pub fn destroy(handle: Handle) void {
+    if (vms.getPtr(handle)) |entry| {
         entry.deinit();
-        _ = self.vms.remove(handle);
+        _ = vms.remove(handle);
 
         log.debug("Destroy vm #{}", .{@backingInt(handle)});
     } else {
@@ -212,20 +209,24 @@ pub fn updateVmThread(vm_instance: *Vm, frame_end: std.Io.Timestamp) !void {
     };
 }
 
-pub fn appendInputSlice(self: *Self, handle: Handle, data: []const u8) !void {
-    if (self.vms.getPtr(handle)) |vm_instance| {
+pub fn appendInputSlice(handle: Handle, data: []const u8) !void {
+    if (vms.getPtr(handle)) |vm_instance| {
         try vm_instance.input.appendSlice(data);
     }
 }
 
-pub fn getOutput(self: *Self, handle: Handle) !VMResult {
-    return if (self.results.fetchRemove(handle)) |item| item.value else .{
-        .done = !self.vms.contains(handle),
+pub fn getOutput(handle: Handle) !VMResult {
+    return if (results.fetchRemove(handle)) |item| item.value else .{
+        .done = !vms.contains(handle),
     };
 }
 
-pub fn runGc(self: *Self) !void {
-    var iter = self.vms.iterator();
+pub fn getCount() usize {
+    return vms.count();
+}
+
+pub fn runGc() !void {
+    var iter = vms.iterator();
 
     while (iter.next()) |entry| {
         try entry.value_ptr.markData();
@@ -234,7 +235,7 @@ pub fn runGc(self: *Self) !void {
     try Vm.Pool.collect();
 }
 
-pub fn update(self: *Self) !void {
+pub fn update() !void {
     const frame_start: std.Io.Timestamp = if (builtin.is_test)
         .zero
     else
@@ -245,7 +246,7 @@ pub fn update(self: *Self) !void {
     else
         frame_start.addDuration(.fromNanoseconds(@intFromFloat(@as(f32, @floatFromInt(last_frame_time.toNanoseconds())) * std.time.ns_per_s * vm_time)));
 
-    var iter = self.vms.iterator();
+    var iter = vms.iterator();
 
     while (iter.next()) |entry| {
         const vm_id = entry.key_ptr.*;
@@ -258,16 +259,16 @@ pub fn update(self: *Self) !void {
                 vm_instance.errored,
             );
 
-            self.destroy(vm_id);
+            Manager.destroy(vm_id);
 
-            if (self.results.getPtr(vm_id)) |old_result| {
+            if (results.getPtr(vm_id)) |old_result| {
                 defer result.deinit();
 
                 try old_result.appendResult(result);
 
                 old_result.done = result.done;
             } else {
-                try self.results.put(vm_id, result);
+                try results.put(vm_id, result);
             }
 
             continue;
@@ -281,24 +282,23 @@ pub fn update(self: *Self) !void {
 
         vm_instance.out.clearAndFree();
 
-        try self.threads.append(try std.Thread.spawn(.{}, updateVmThread, .{ vm_instance, frame_end }));
+        try threads.append(allocator, try std.Thread.spawn(.{}, updateVmThread, .{ vm_instance, frame_end }));
 
-        if (self.results.getPtr(vm_id)) |old_result| {
+        if (results.getPtr(vm_id)) |old_result| {
             defer result.deinit();
 
             try old_result.appendResult(result);
 
             old_result.done = false;
         } else {
-            try self.results.put(vm_id, result);
+            try results.put(vm_id, result);
         }
     }
 
-    for (self.threads.items) |thread| {
+    for (threads.items) |thread|
         thread.join();
-    }
 
-    self.threads.clearAndFree();
+    threads.clearAndFree(allocator);
 
     last_vm_time = if (builtin.is_test)
         .zero

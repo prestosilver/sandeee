@@ -13,7 +13,7 @@ const Vec2 = math.Vec2;
 
 const EventManager = events.EventManager;
 
-const graphics = util.graphics;
+const Graphics = util.Graphics;
 const allocator = util.allocator;
 
 pub fn processEvent(event: wio.Event) !void {
@@ -28,8 +28,8 @@ pub fn processEvent(event: wio.Event) !void {
         .mouse => |pos| {
             mouse_pos = .{ .x = @floatFromInt(pos.x), .y = @floatFromInt(pos.y) };
 
-            mouse_pos.x = std.math.clamp(mouse_pos.x, 0, graphics.Context.instance.size.w);
-            mouse_pos.y = std.math.clamp(mouse_pos.y, 0, graphics.Context.instance.size.h);
+            mouse_pos.x = std.math.clamp(mouse_pos.x, 0, Graphics.getSize().w);
+            mouse_pos.y = std.math.clamp(mouse_pos.y, 0, Graphics.getSize().h);
 
             try EventManager.event_mouse_move.send(.{ .pos = mouse_pos });
         },

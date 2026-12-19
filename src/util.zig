@@ -18,22 +18,23 @@ else
 
 pub const ResourceManager = @import("util/ResourceManager.zig").ResourceManager;
 
-pub const graphics = @import("util/graphics.zig");
 pub const storage = @import("util/storage.zig");
 pub const logger = @import("util/log.zig");
 pub const panic = @import("util/panic.zig");
-pub const audio = @import("util/audio.zig");
 pub const http = @import("util/http.zig");
 pub const meta = @import("util/meta.zig");
 pub const log = @import("util/log.zig").log;
 pub const TextureManager = ResourceManager(Texture);
 pub const ShaderManager = ResourceManager(Shader);
+pub const FontManager = ResourceManager(Font);
 pub const SpriteBatch = @import("util/SpriteBatch.zig");
 pub const DiskSorter = @import("util/DiskSorter.zig");
 pub const Allocator = @import("util/Allocator.zig");
 pub const VertArray = @import("util/VertArray.zig");
-pub const Shader = @import("util/Shader.zig");
+pub const Graphics = @import("util/Graphics.zig");
 pub const Texture = @import("util/Texture.zig");
+pub const Shader = @import("util/Shader.zig");
+pub const Audio = @import("util/Audio.zig");
 pub const Crypt = @import("util/Crypt.zig");
 pub const Rope = @import("util/RopeOld.zig");
 pub const Font = @import("util/Font.zig");

@@ -11,7 +11,7 @@ const util = @import("../util.zig");
 
 const Stream = system.Stream;
 const syscalls = system.syscalls;
-const telem = system.telem;
+const Telem = system.Telem;
 const files = system.files;
 
 const EventManager = events.EventManager;
@@ -250,7 +250,7 @@ pub fn deinit(self: *Vm) void {
 }
 
 pub fn runOp(self: *Vm, op: Operation) VmError!void {
-    telem.Telem.instance.instruction_calls += 1;
+    Telem.instance.instruction_calls += 1;
 
     self.pc += 1;
 
@@ -429,7 +429,7 @@ pub fn runOp(self: *Vm, op: Operation) VmError!void {
                                         return;
                                     }
 
-                                    const dbg_pass = try telem.Telem.getDebugPassword();
+                                    const dbg_pass = try Telem.getDebugPassword();
                                     defer self.allocator.free(dbg_pass);
 
                                     if (std.mem.eql(u8, input, dbg_pass)) {

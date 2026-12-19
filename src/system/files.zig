@@ -11,8 +11,8 @@ const storage = util.storage;
 const log = util.log;
 
 const Vm = system.Vm;
-const config = system.config;
-const telem = system.telem;
+const Config = system.Config;
+const Telem = system.Telem;
 
 const strings = sandeee_data.strings;
 
@@ -79,7 +79,7 @@ pub fn getExtrPath() ?[]const u8 {
     if (!enable_extr)
         return null;
 
-    return config.SettingManager.instance.get("extr_path") orelse "";
+    return Config.get("extr_path") orelse "";
 }
 
 pub const FileError = error{
@@ -104,7 +104,7 @@ pub const FileError = error{
     OutOfMemory,
     Unimplemented,
 } || std.Io.File.StatError || std.Io.File.SeekError || std.Io.File.Reader.Error || std.Io.File.Writer.Error ||
-    std.Io.Reader.Error || std.Io.Writer.Error || util.audio.Error ||
+    std.Io.Reader.Error || std.Io.Writer.Error || util.Audio.Error ||
     error{StreamTooLong} || util.SpriteBatch.Error || std.Io.File.OpenError;
 
 pub const DiskError = error{
@@ -525,14 +525,14 @@ pub const Folder = struct {
         }
 
         // update telem version
-        try telem.Telem.load();
+        try Telem.load();
 
-        telem.Telem.instance.version = .{
+        Telem.instance.version = .{
             .major = @backingInt(options.SANDEEE_VERSION.phase),
             .index = options.SANDEEE_VERSION.index,
         };
 
-        telem.Telem.save() catch |err|
+        Telem.save() catch |err|
             log.err("telem save failed {}", .{err});
 
         const file = try disks_dir.createFile(util.io, disk_name, .{});

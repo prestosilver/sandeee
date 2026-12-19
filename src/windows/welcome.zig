@@ -22,6 +22,7 @@ const Color = math.Color;
 
 const TextureManager = util.TextureManager;
 const ShaderManager = util.ShaderManager;
+const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const HttpClient = util.HttpClient;
 const Texture = util.Texture;
@@ -33,7 +34,7 @@ const graphics = util.graphics;
 const log = util.log;
 
 const Shell = system.Shell;
-const config = system.config;
+const Config = system.Config;
 const files = system.files;
 
 const EventManager = events.EventManager;
@@ -48,10 +49,8 @@ pub const WelcomeData = struct {
 
     ui_data: ui.Context.Wrapper(@import("welcome.zon")) = undefined,
 
-    pub fn draw(self: *Self, bnds: *Rect, font: *Font, props: *Window.Data.WindowContents.WindowProps) !void {
+    pub fn draw(self: *Self, bnds: *Rect, props: *Window.Data.WindowContents.WindowProps) !void {
         props.no_min = true;
-
-        self.ui_data.context.font = font;
 
         props.clear_color = .gray(0.75);
 
@@ -88,7 +87,7 @@ pub const WelcomeData = struct {
 };
 
 fn clickDisable(_: *ui.Element, ev: *ui.Context.Event, _: *anyopaque) bool {
-    config.SettingManager.instance.setBool("show_welcome", !ev.data.change.selected) catch unreachable;
+    Config.setBool("show_welcome", !ev.data.change.selected) catch unreachable;
 
     return true;
 }
@@ -96,12 +95,11 @@ fn clickDisable(_: *ui.Element, ev: *ui.Context.Event, _: *anyopaque) bool {
 pub fn init() !Window.Data.WindowContents {
     const self = try allocator.create(WelcomeData);
 
-    // TODO: undefined here is kinda annoying, should feed fonts in through the main
     self.* = .{};
     self.ui_data.init(
         &SpriteBatch.global,
         ShaderManager.get("base").?,
-        undefined,
+        FontManager.get("main").?,
         ShaderManager.get("font").?,
         .{ .x = 600, .y = 350 },
     );
