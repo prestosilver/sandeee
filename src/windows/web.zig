@@ -1237,7 +1237,7 @@ pub fn renderFrame(path: []const u8, shader: *Shader) ![640 * 480]u32 {
         var bounds: Rect = .{ .x = 0, .y = 0, .w = 640, .h = 480 };
         self.bnds = bounds;
 
-        self.draw(&bounds, FontManager.getFont("main"), &props) catch |err| {
+        self.draw(&bounds, &props) catch |err| {
             log.err("Failed to render frame {s}", .{@errorName(err)});
             return result;
         };

@@ -33,8 +33,8 @@
             .hash = "zaudio-0.11.0-dev-_M-91pt8QQDeq8QvBRqa2RZ6EPFLZv2onBXrHaUk9VUS",
         },
         .wio = .{
-            .url = "git+https://github.com/prestosilver/wio#f090e7e9129b64b8da7b940b949ff93695ff97b5",
-            .hash = "wio-0.0.0-8xHrrwRNCADkWAtRnIJFsDlgO4nxbyTAcDAcq7Z3wNv-",
+            .url = "git+https://github.com/prestosilver/wio#420e42bec381d0e59d90e5f12c27120bf0ecb019",
+            .hash = "wio-0.0.0-8xHrr-hbCAAiHQPwhohbV7Vg-X5GeQw3-khXSgJnKH3M",
         },
     },
     .paths = .{
