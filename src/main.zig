@@ -987,7 +987,7 @@ fn runGame() !void {
 
     log.log.info("Target fps = {}", .{Graphics.getRefreshRate()});
 
-    const hidden: bool = false;
+    var hidden: bool = false;
 
     // main loop
     main_loop: while (true) {
@@ -1048,6 +1048,9 @@ fn runGame() !void {
 
             switch (event) {
                 .close => break :main_loop,
+                .visible => hidden = false,
+                .hidden => hidden = true,
+                .touch => |touch| std.log.info("touch {}", .{touch}),
                 else => {},
             }
         }
