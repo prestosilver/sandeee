@@ -28,6 +28,7 @@ const Rect = math.Rect;
 
 const CLIP_STACK_MAX = 32;
 const MAX_FONTS = 64;
+const MAX_ANIMATIONS = 32;
 
 const Context = @This();
 
@@ -135,7 +136,8 @@ hovered: ?*Element = null,
 mouse_captured: ?*Element = null,
 
 // animation list
-animations: std.SinglyLinkedList = .{},
+animations_buf: [MAX_ANIMATIONS]Animation = undefined,
+animations: std.ArrayList(Animation),
 
 // timing
 last_tick: u32 = 0,
@@ -609,7 +611,7 @@ fn setupChildren(self: *Context, wrapper: anytype, root_elem: *Element, comptime
     var elem: *RootType = undefined;
 
     if (@hasField(@TypeOf(cfg), "kind")) {
-        elem = @fieldParentPtr("base", root_elem);
+        elem = @alignCast(@fieldParentPtr("base", root_elem));
         elem.init(self, root_name);
     } else {
         elem = root_elem;
@@ -707,9 +709,51 @@ pub fn Wrapper(comptime cfg: anytype) type {
                 .font_shader = font_shader,
                 .window_size = window_size,
                 .clip_stack = .initBuffer(&self.context.clip_stack_buf),
+                .animations = .initBuffer(&self.context.animations_buf),
                 .root = self.getElem("$"),
             };
             self.context.setupChildren(self, self.getElem("$"), "$", cfg);
         }
     };
+}
+
+pub fn tweenFloat(
+    self: *Context,
+    owner: *Element,
+    target: *f32,
+    to: f32,
+    duration: std.Io.Duration,
+    easing: Animation.Ease,
+) void {
+    const animation_ptr = for (self.animations.items) |*animation| {
+        if (animation.target == target)
+            break animation;
+    } else blk: {
+        self.animations.items.len += 1;
+        break :blk self.animations.lastPtr().?;
+    };
+
+    animation_ptr.* = .{
+        .target = target,
+        .from = target.*,
+        .to = to,
+        .duration = duration,
+        .owner = owner,
+        .ease = easing,
+    };
+}
+
+pub fn animationTick(self: *Context, dt: f32) void {
+    for (self.animations.items) |*animation|
+        animation.tick(dt);
+
+    const old_array = self.animations.items;
+    self.animations.items.len = 0;
+    for (old_array) |animation| {
+        if (!animation.done) {
+            self.animations.appendAssumeCapacity(animation);
+        } else {
+            animation.onComplete();
+        }
+    }
 }

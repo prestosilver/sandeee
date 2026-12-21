@@ -54,6 +54,7 @@ pub const WelcomeData = struct {
 
         props.clear_color = .gray(0.75);
 
+        self.ui_data.context.animationTick(1.0 / 60.0);
         self.ui_data.context.arrange();
         self.ui_data.context.draw(bnds.getCorner(.top_left));
     }

@@ -37,7 +37,7 @@ border_width: f32 = 2.0,
 
 scroll_x: f32 = 0.0,
 
-caret_timer: f32 = 0.0,
+caret_toggle: std.Io.Timestamp = .zero,
 caret_visible: bool = true,
 
 password: bool = false,
@@ -54,8 +54,15 @@ pub fn init(self: *Input, context: *ui.Context, name: []const u8) void {
 }
 
 pub fn draw(element: *Element) void {
-    const self: *Input = @fieldParentPtr("base", element);
+    const self: *Input = @alignCast(@fieldParentPtr("base", element));
     const context = element.context;
+
+    const now = std.Io.Clock.awake.now(util.io);
+
+    if (self.caret_toggle.durationTo(now).toMilliseconds() > 530) { // 530ms blink period
+        self.caret_visible = !self.caret_visible;
+        self.caret_toggle = now;
+    }
 
     const bg = if (element.flags.enabled)
         context.theme.colors.surface_bg
@@ -205,13 +212,13 @@ fn delete(self: *Input, direction: enum { forward, backward }) void {
 }
 
 pub fn onEvent(element: *Element, event: *Event, _: *anyopaque) bool {
-    const self: *Input = @fieldParentPtr("base", element);
+    const self: *Input = @alignCast(@fieldParentPtr("base", element));
     const context = element.context;
 
     switch (event.kind) {
         .focus_in => {
             self.caret_visible = true;
-            self.caret_timer = 0;
+            self.caret_toggle = std.Io.Clock.awake.now(util.io);
 
             return false;
         },

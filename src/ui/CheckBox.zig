@@ -77,12 +77,6 @@ pub fn draw(element: *Element) void {
     context.drawRectangle(box, bg);
     context.drawRectangleOutline(box, self.border_width, context.theme.colors.border);
 
-    // TODO: animate
-    self.check_animation_timer = if (self.checked)
-        1.0
-    else
-        0.0;
-
     if (self.check_animation_timer > 0.0) {
         const check_color = context.theme.colors.app_text.withAlpha(self.check_animation_timer);
 
@@ -125,6 +119,13 @@ pub fn onEvent(element: *Element, event: *Event, _: *anyopaque) bool {
                 self.checked = !self.checked;
 
                 // TODO: animate?
+                context.tweenFloat(
+                    element,
+                    &self.check_animation_timer,
+                    if (self.checked) 1.0 else 0.0,
+                    .fromMilliseconds(250),
+                    .out_cubic,
+                );
                 context.dispatchChange(&self.base, .{ .selected = self.checked });
             }
         },

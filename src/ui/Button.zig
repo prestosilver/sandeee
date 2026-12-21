@@ -32,7 +32,7 @@ gap: f32 = 6,
 
 border_width: f32 = 2,
 
-animation_timer: f32 = 0.0,
+animation_timer: f32 = 1.0,
 bg_current: Color = .white,
 fg_current: Color = .white,
 
@@ -82,15 +82,12 @@ pub fn draw(element: *Element) void {
         fg = context.theme.colors.lowered_text;
         border = context.theme.colors.border_hover;
     } else if (element.flags.hovered) {
-        // bg = self.bg_normal.mix(self.bg_hover, self.animation_timer);
-        // fg = self.fg_normal.mix(self.fg_hover, self.animation_timer);
-        bg = context.theme.colors.raised_hover;
-        fg = context.theme.colors.raised_text;
+        bg = context.theme.colors.lowered_bg.mix(context.theme.colors.raised_hover, self.animation_timer);
+        fg = context.theme.colors.lowered_text.mix(context.theme.colors.raised_text, self.animation_timer);
         border = context.theme.colors.border_hover;
     } else {
-        //bg = self.bg_hover.mix(self.bg_normal, 1.0 - self.animation_timer);
-        bg = context.theme.colors.raised_bg;
-        fg = context.theme.colors.raised_text;
+        bg = context.theme.colors.raised_bg.mix(context.theme.colors.lowered_bg, 1.0 - self.animation_timer);
+        fg = context.theme.colors.raised_text.mix(context.theme.colors.lowered_text, 1.0 - self.animation_timer);
         border = context.theme.colors.border_hover;
     }
 
@@ -146,9 +143,18 @@ pub fn draw(element: *Element) void {
 }
 
 pub fn onEvent(element: *Element, event: *Event, _: *anyopaque) bool {
+    const self: *Button = @fieldParentPtr("base", element);
     const context = element.context;
 
     switch (event.kind) {
+        .mouse_enter => {
+            context.tweenFloat(element, &self.animation_timer, 0.0, .fromMilliseconds(240), .out_cubic);
+            return false;
+        },
+        .mouse_leave => {
+            context.tweenFloat(element, &self.animation_timer, 1.0, .fromMilliseconds(240), .out_cubic);
+            return false;
+        },
         .key_down => {
             if (event.data.key.key == .space or
                 event.data.key.key == .enter)
