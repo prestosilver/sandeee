@@ -137,6 +137,133 @@ pub fn addFileImports(
     }
 }
 
+const SteamMode = enum { off, on, fake };
+
+pub fn createModule(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.builtin.Optimize,
+    options_data: struct {
+        version_text: []const u8,
+        disable_audio: bool,
+        disable_email: bool,
+        default_panic: bool,
+        steam_mode: SteamMode,
+        is_demo: bool,
+        is_game: bool,
+    },
+    content_path: std.Build.LazyPath,
+    ase_eia_builder_exe: *std.Build.Step.Compile,
+    era_builder_exe: *std.Build.Step.Compile,
+    eff_builder_exe: *std.Build.Step.Compile,
+) *std.Build.Module {
+    const options = b.addOptions();
+    options.addOption(Version, "SANDEEE_VERSION", version);
+    options.addOption([]const u8, "VERSION_TEXT", options_data.version_text);
+    options.addOption(bool, "disable_audio", options_data.disable_audio);
+    options.addOption(bool, "is_demo", options_data.is_demo);
+    options.addOption(bool, "is_steam", options_data.steam_mode != .off);
+    options.addOption(bool, "fake_steam", options_data.steam_mode == .fake);
+    options.addOption(bool, "default_panic", options_data.default_panic);
+    options.addOption(bool, "enable_email", !options_data.disable_email);
+    options.addOption(bool, "is_game", options_data.is_game);
+    const options_module = options.createModule();
+
+    const zaudio_dependency = b.dependency("zaudio", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    const zaudio_module = zaudio_dependency.module("root");
+
+    const flags_dependency = b.dependency("flags", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    const flags_module = flags_dependency.module("flags");
+
+    const wio_dependency = b.dependency("wio", .{
+        .target = target,
+        .optimize = optimize,
+        .enable_opengl = true,
+    });
+    const wio_module = wio_dependency.module("wio");
+
+    const zgl_dependency = b.dependency("zgl", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    const zgl_module = zgl_dependency.module("zgl");
+
+    const steam_dependency = b.dependency("zig_steamworks_fake", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    const steam_module = steam_dependency.module("steam");
+
+    const zigimg_dependency = b.dependency("zigimg", .{
+        .target = target,
+        .optimize = optimize,
+    });
+    const zigimg_module = zigimg_dependency.module("zigimg");
+
+    const exe_module = b.createModule(.{
+        .root_source_file = b.path("src/main.zig"),
+        .target = target,
+        .optimize = optimize,
+        .error_tracing = true,
+        .imports = &.{
+            .{ .name = "options", .module = options_module },
+            .{ .name = "zaudio", .module = zaudio_module },
+            .{ .name = "flags", .module = flags_module },
+            .{ .name = "wio", .module = wio_module },
+            .{ .name = "zgl", .module = zgl_module },
+            .{ .name = "steam", .module = steam_module },
+            .{ .name = "zigimg", .module = zigimg_module },
+        },
+    });
+    exe_module.linkLibrary(zaudio_dependency.artifact("miniaudio"));
+    addFileImports(b, exe_module, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
+
+    if (target.result.os.tag == .windows) {
+        const win32_dependency = b.dependency("win32", .{});
+        const win32_module = win32_dependency.module("win32");
+
+        exe_module.addLibraryPath(b.path("deps/dll"));
+        exe_module.addImport("win32", win32_module);
+
+        const rc_dep = b.dependency("rc", .{});
+
+        const rc_directory_step = b.addWriteFiles();
+        _ = rc_directory_step.addCopyFile(b.path("content/images/icon.ico"), "icon.ico");
+        const rc_src_file = rc_directory_step.add("app.rc", b.fmt(
+            @embedFile("content/data/app.rc"),
+            .{ version, version },
+        ));
+
+        var rc_compiler: rc.Compiler = .init(rc_dep, .{
+            .rc_files = &.{rc_src_file},
+            .target = b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }),
+            .optimize = .fast,
+        });
+        const rc_file = rc_compiler.getObjectFile();
+        exe_module.addObjectFile(rc_file);
+
+        if (options_data.steam_mode == .on) {
+            exe_module.addLibraryPath(b.path("deps/lib"));
+            exe_module.linkSystemLibrary("steam_api64", .{});
+        }
+    } else {
+        exe_module.addLibraryPath(b.path("deps/lib"));
+
+        if (options_data.steam_mode == .on) {
+            exe_module.addLibraryPath(b.path("deps/lib"));
+            exe_module.linkSystemLibrary("steam_api", .{});
+        }
+    }
+
+    return exe_module;
+}
+
 pub fn build(b: *std.Build) !void {
     const optimize = b.standardOptimizeOption(.{});
     const target = b.standardTargetOptions(.{});
@@ -146,7 +273,7 @@ pub fn build(b: *std.Build) !void {
     const disable_audio = b.option(bool, "no_audio", "Disables audio") orelse false;
     const is_demo = b.option(bool, "demo", "Makes SandEEE build a demo build") orelse false;
     const disable_email = b.option(bool, "no_email_app", "Disables adding the email app into the vm") orelse false;
-    const steam_mode = b.option(enum { off, on, fake }, "steam", "Makes SandEEE build a steam build") orelse .off;
+    const steam_mode = b.option(SteamMode, "steam", "Makes SandEEE build a steam build") orelse .off;
     const default_panic = b.option(bool, "default_panic", "Force the default zig panic handler") orelse false;
     const random_tests = b.option(usize, "random", "Makes SandEEE write some random files") orelse 0;
     const www_root_name = b.option([]const u8, "www_root", "The root folder for sandeee's www") orelse "";
@@ -166,26 +293,11 @@ pub fn build(b: *std.Build) !void {
     const version_write = b.addInstallFile(version_file, "../VERSION");
     const iversion_write = b.addInstallFile(iversion_file, "../IVERSION");
 
-    const zaudio_dependency = b.dependency("zaudio", .{
-        .target = target,
-        .optimize = optimize,
-    });
-    const zaudio_module = zaudio_dependency.module("root");
-
     const zaudio_host_dependency = b.dependency("zaudio", .{
         .target = b.graph.host,
         .optimize = .debug,
     });
     const zaudio_host_module = zaudio_host_dependency.module("root");
-
-    const win32_dependency = b.dependency("win32", .{});
-    const win32_module = win32_dependency.module("win32");
-
-    const flags_dependency = b.dependency("flags", .{
-        .target = target,
-        .optimize = optimize,
-    });
-    const flags_module = flags_dependency.module("flags");
 
     const flags_host_dependency = b.dependency("flags", .{
         .target = b.graph.host,
@@ -193,25 +305,12 @@ pub fn build(b: *std.Build) !void {
     });
     const flags_host_module = flags_host_dependency.module("flags");
 
-    const wio_dependency = b.dependency("wio", .{
-        .target = target,
-        .optimize = optimize,
-        .enable_opengl = true,
-    });
-    const wio_module = wio_dependency.module("wio");
-
     const wio_host_dependency = b.dependency("wio", .{
         .target = b.graph.host,
         .optimize = .debug,
         .enable_opengl = true,
     });
     const wio_host_module = wio_host_dependency.module("wio");
-
-    const zgl_dependency = b.dependency("zgl", .{
-        .target = target,
-        .optimize = optimize,
-    });
-    const zgl_module = zgl_dependency.module("zgl");
 
     const zgl_host_dependency = b.dependency("zgl", .{
         .target = b.graph.host,
@@ -225,18 +324,6 @@ pub fn build(b: *std.Build) !void {
     });
     const zigimg_host_module = zigimg_host_dependency.module("zigimg");
 
-    const zigimg_dependency = b.dependency("zigimg", .{
-        .target = target,
-        .optimize = optimize,
-    });
-    const zigimg_module = zigimg_dependency.module("zigimg");
-
-    const steam_dependency = b.dependency("zig_steamworks_fake", .{
-        .target = target,
-        .optimize = optimize,
-    });
-    const steam_module = steam_dependency.module("steam");
-
     const steam_host_dependency = b.dependency("zig_steamworks_fake", .{
         .target = b.graph.host,
         .optimize = .debug,
@@ -248,18 +335,6 @@ pub fn build(b: *std.Build) !void {
     const content_path = b.path("content");
 
     const www_path: std.Build.InstallDir = .{ .custom = "www" };
-
-    const options = b.addOptions();
-    options.addOption(Version, "SANDEEE_VERSION", version);
-    options.addOption([]const u8, "VERSION_TEXT", version_text);
-    options.addOption(bool, "disable_audio", disable_audio);
-    options.addOption(bool, "is_demo", is_demo);
-    options.addOption(bool, "is_steam", steam_mode != .off);
-    options.addOption(bool, "fake_steam", steam_mode == .fake);
-    options.addOption(bool, "default_panic", default_panic);
-    options.addOption(bool, "enable_email", !disable_email);
-    options.addOption(bool, "is_game", true);
-    const options_module = options.createModule();
 
     const options_host = b.addOptions();
     options_host.addOption(Version, "SANDEEE_VERSION", .{
@@ -276,30 +351,6 @@ pub fn build(b: *std.Build) !void {
     options_host.addOption(bool, "enable_email", false);
     options_host.addOption(bool, "is_game", false);
     const options_host_module = options_host.createModule();
-
-    const exe_module = b.createModule(.{
-        .root_source_file = b.path("src/main.zig"),
-        .target = target,
-        .optimize = optimize,
-        .error_tracing = true,
-        .imports = &.{
-            .{ .name = "zaudio", .module = zaudio_module },
-            .{ .name = "options", .module = options_module },
-            .{ .name = "wio", .module = wio_module },
-            .{ .name = "flags", .module = flags_module },
-            .{ .name = "zgl", .module = zgl_module },
-            .{ .name = "steam", .module = steam_module },
-            .{ .name = "zigimg", .module = zigimg_module },
-        },
-    });
-
-    exe_module.linkLibrary(zaudio_dependency.artifact("miniaudio"));
-
-    const exe = b.addExecutable(.{
-        .name = "SandEEE",
-        .root_module = exe_module,
-        .use_llvm = true,
-    });
 
     const lib_module = b.createModule(.{
         .root_source_file = b.path("src/root.zig"),
@@ -524,7 +575,30 @@ pub fn build(b: *std.Build) !void {
         .use_llvm = true,
     });
 
-    addFileImports(b, exe_module, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
+    const exe_module = createModule(
+        b,
+        target,
+        optimize,
+        .{
+            .version_text = version_text,
+            .disable_audio = disable_audio,
+            .disable_email = disable_email,
+            .default_panic = default_panic,
+            .steam_mode = steam_mode,
+            .is_demo = is_demo,
+            .is_game = true,
+        },
+        content_path,
+        ase_eia_builder_exe,
+        era_builder_exe,
+        eff_builder_exe,
+    );
+
+    const exe = b.addExecutable(.{
+        .name = "SandEEE",
+        .root_module = exe_module,
+        .use_llvm = true,
+    });
 
     // Module setup done, remaining is disk image and final steps
     var skel_cmd: std.array_list.Managed([]const u8) = .init(b.allocator);
@@ -800,31 +874,8 @@ pub fn build(b: *std.Build) !void {
     debug_image_step.addArg("--overlay");
     try addDirectoryInputArg(b, debug_image_step, overlays_path.path(b, "debug"));
 
-    const rc_dep = b.dependency("rc", .{});
-
-    const rc_directory_step = b.addWriteFiles();
-    _ = rc_directory_step.addCopyFile(b.path("content/images/icon.ico"), "icon.ico");
-    const rc_src_file = rc_directory_step.add("app.rc", b.fmt(
-        @embedFile("content/data/app.rc"),
-        .{ version, version },
-    ));
-
-    var rc_compiler: rc.Compiler = .init(rc_dep, .{
-        .rc_files = &.{rc_src_file},
-        .target = b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }),
-        .optimize = .fast,
-    });
-    const rc_file = rc_compiler.getObjectFile();
-
     // Includes
-    if (target.result.os.tag == .windows) {
-        exe.root_module.addObjectFile(rc_file);
-        exe.root_module.addLibraryPath(b.path("deps/dll"));
-        exe.root_module.addImport("win32", win32_module);
-        exe.subsystem = .windows;
-    } else {
-        exe.root_module.addLibraryPath(b.path("deps/lib"));
-    }
+    if (target.result.os.tag == .windows) {} else {}
 
     if (steam_mode == .on) {
         if (target.result.os.tag == .windows)
@@ -1107,28 +1158,6 @@ pub fn build(b: *std.Build) !void {
     const steam_directory_step = b.addWriteFiles();
     const itch_directory_step = b.addWriteFiles();
 
-    const zaudio_pub_linux = b.dependency("zaudio", .{
-        .target = target,
-        .optimize = .fast,
-    });
-
-    const zaudio_pub_windows = b.dependency("zaudio", .{
-        .target = b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }),
-        .optimize = .fast,
-    });
-
-    const wio_pub_linux = b.dependency("wio", .{
-        .target = target,
-        .optimize = .fast,
-        .enable_opengl = true,
-    }).module("wio");
-
-    const wio_pub_windows = b.dependency("wio", .{
-        .target = b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }),
-        .optimize = .fast,
-        .enable_opengl = true,
-    }).module("wio");
-
     {
         // Steam build
         const steam_vdf_game_conts = @embedFile("build/steam/upload_4124360.vdf");
@@ -1142,45 +1171,15 @@ pub fn build(b: *std.Build) !void {
 
         _ = steam_directory_step.addCopyFile(steam_install_disk_image_path, "content/recovery.eee");
 
-        const steam_meta = b.fmt("{X:0>4}_{s}", .{ std.fmt.parseInt(u64, commit[0 .. commit.len - 1], 0) catch 0, "FSR" });
-
-        const public_options = b.addOptions();
-        public_options.addOption(Version, "SANDEEE_VERSION", .{
-            .program = version.program,
-            .phase = version.phase,
-            .index = version.index,
-            .meta = steam_meta,
-        });
-        public_options.addOption([]const u8, "VERSION_TEXT", version_text);
-        public_options.addOption(bool, "is_demo", false);
-        public_options.addOption(bool, "disable_audio", false);
-        public_options.addOption(bool, "is_steam", true);
-        public_options.addOption(bool, "fake_steam", false);
-        public_options.addOption(bool, "default_panic", false);
-        public_options.addOption(bool, "enable_email", true);
-        public_options.addOption(bool, "is_game", true);
-
-        const public_options_module = public_options.createModule();
-
-        const exe_mod_pub_linux = b.createModule(.{
-            .root_source_file = b.path("src/main.zig"),
-            .target = target,
-            .optimize = .fast,
-            .error_tracing = true,
-            .imports = &.{
-                .{ .name = "zaudio", .module = zaudio_module },
-                .{ .name = "options", .module = public_options_module },
-                .{ .name = "wio", .module = wio_pub_linux },
-                .{ .name = "flags", .module = flags_module },
-                .{ .name = "zgl", .module = zgl_module },
-                .{ .name = "steam", .module = steam_module },
-                .{ .name = "zigimg", .module = zigimg_module },
-            },
-        });
-        exe_mod_pub_linux.addLibraryPath(b.path("deps/lib"));
-        exe_mod_pub_linux.linkSystemLibrary("steam_api", .{});
-        exe_mod_pub_linux.linkLibrary(zaudio_pub_linux.artifact("miniaudio"));
-        addFileImports(b, exe_mod_pub_linux, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
+        const exe_mod_pub_linux = createModule(b, target, .fast, .{
+            .version_text = version_text,
+            .disable_audio = false,
+            .disable_email = false,
+            .default_panic = false,
+            .steam_mode = .on,
+            .is_demo = false,
+            .is_game = true,
+        }, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
 
         const exe_pub_linux = b.addExecutable(.{
             .name = "SandEEE (Steam Linux)",
@@ -1190,27 +1189,15 @@ pub fn build(b: *std.Build) !void {
 
         _ = steam_directory_step.addCopyFile(exe_pub_linux.getEmittedBin(), "linux/SandEEE");
 
-        const exe_mod_pub_windows = b.createModule(.{
-            .root_source_file = b.path("src/main.zig"),
-            .target = b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }),
-            .optimize = .fast,
-            .error_tracing = true,
-            .imports = &.{
-                .{ .name = "zaudio", .module = zaudio_module },
-                .{ .name = "options", .module = public_options_module },
-                .{ .name = "wio", .module = wio_pub_windows },
-                .{ .name = "flags", .module = flags_module },
-                .{ .name = "zgl", .module = zgl_module },
-                .{ .name = "steam", .module = steam_module },
-                .{ .name = "zigimg", .module = zigimg_module },
-                .{ .name = "win32", .module = win32_module },
-            },
-        });
-        exe_mod_pub_windows.addObjectFile(rc_file);
-        exe_mod_pub_windows.addLibraryPath(b.path("deps/dll"));
-        exe_mod_pub_windows.linkSystemLibrary("steam_api64", .{});
-        exe_mod_pub_windows.linkLibrary(zaudio_pub_windows.artifact("miniaudio"));
-        addFileImports(b, exe_mod_pub_windows, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
+        const exe_mod_pub_windows = createModule(b, b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }), .fast, .{
+            .version_text = version_text,
+            .disable_audio = false,
+            .disable_email = false,
+            .default_panic = false,
+            .steam_mode = .on,
+            .is_demo = false,
+            .is_game = true,
+        }, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
 
         const exe_pub_windows = b.addExecutable(.{
             .name = "SandEEE (Steam Windows)",
@@ -1243,78 +1230,36 @@ pub fn build(b: *std.Build) !void {
 
         _ = steam_directory_step.addCopyFile(steam_demo_install_disk_image_path, "content_demo/recovery.eee");
 
-        const steam_meta = b.fmt("{X:0>4}_{s}", .{ std.fmt.parseInt(u64, commit[0 .. commit.len - 1], 0) catch 0, "FSD" });
-
-        const public_options = b.addOptions();
-        public_options.addOption(Version, "SANDEEE_VERSION", .{
-            .program = version.program,
-            .phase = version.phase,
-            .index = version.index,
-            .meta = steam_meta,
-        });
-        public_options.addOption([]const u8, "VERSION_TEXT", version_text);
-        public_options.addOption(bool, "is_demo", true);
-        public_options.addOption(bool, "disable_audio", false);
-        public_options.addOption(bool, "is_steam", true);
-        public_options.addOption(bool, "fake_steam", false);
-        public_options.addOption(bool, "default_panic", false);
-        public_options.addOption(bool, "enable_email", true);
-        public_options.addOption(bool, "is_game", true);
-
-        const public_options_module = public_options.createModule();
-
-        const exe_mod_pub_linux = b.createModule(.{
-            .root_source_file = b.path("src/main.zig"),
-            .target = target,
-            .optimize = .fast,
-            .error_tracing = true,
-            .imports = &.{
-                .{ .name = "zaudio", .module = zaudio_module },
-                .{ .name = "options", .module = public_options_module },
-                .{ .name = "wio", .module = wio_pub_linux },
-                .{ .name = "flags", .module = flags_module },
-                .{ .name = "zgl", .module = zgl_module },
-                .{ .name = "steam", .module = steam_module },
-                .{ .name = "zigimg", .module = zigimg_module },
-            },
-        });
-        exe_mod_pub_linux.addLibraryPath(b.path("deps/lib"));
-        exe_mod_pub_linux.linkSystemLibrary("steam_api", .{});
-        exe_mod_pub_linux.linkLibrary(zaudio_pub_linux.artifact("miniaudio"));
-        addFileImports(b, exe_mod_pub_linux, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
+        const exe_mod_pub_linux = createModule(b, target, .fast, .{
+            .version_text = version_text,
+            .disable_audio = false,
+            .disable_email = false,
+            .default_panic = false,
+            .steam_mode = .on,
+            .is_demo = true,
+            .is_game = true,
+        }, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
 
         const exe_pub_linux = b.addExecutable(.{
-            .name = "SandEEE Demo (Steam Linux)",
+            .name = "SandEEE (Steam Demo Linux)",
             .root_module = exe_mod_pub_linux,
             .use_llvm = true,
         });
 
         _ = steam_directory_step.addCopyFile(exe_pub_linux.getEmittedBin(), "linux_demo/SandEEE");
 
-        const exe_mod_pub_windows = b.createModule(.{
-            .root_source_file = b.path("src/main.zig"),
-            .target = b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }),
-            .optimize = .fast,
-            .error_tracing = true,
-            .imports = &.{
-                .{ .name = "zaudio", .module = zaudio_module },
-                .{ .name = "options", .module = public_options_module },
-                .{ .name = "wio", .module = wio_pub_windows },
-                .{ .name = "flags", .module = flags_module },
-                .{ .name = "zgl", .module = zgl_module },
-                .{ .name = "steam", .module = steam_module },
-                .{ .name = "zigimg", .module = zigimg_module },
-                .{ .name = "win32", .module = win32_module },
-            },
-        });
-        exe_mod_pub_windows.addObjectFile(rc_file);
-        exe_mod_pub_windows.addLibraryPath(b.path("deps/dll"));
-        exe_mod_pub_windows.linkSystemLibrary("steam_api64", .{});
-        exe_mod_pub_windows.linkLibrary(zaudio_pub_windows.artifact("miniaudio"));
-        addFileImports(b, exe_mod_pub_windows, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
+        const exe_mod_pub_windows = createModule(b, b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }), .fast, .{
+            .version_text = version_text,
+            .disable_audio = false,
+            .disable_email = false,
+            .default_panic = false,
+            .steam_mode = .on,
+            .is_demo = true,
+            .is_game = true,
+        }, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
 
         const exe_pub_windows = b.addExecutable(.{
-            .name = "SandEEE Demo (Steam Windows)",
+            .name = "SandEEE (Steam Demo Windows)",
             .root_module = exe_mod_pub_windows,
             .use_llvm = true,
         });
@@ -1342,44 +1287,15 @@ pub fn build(b: *std.Build) !void {
         _ = itch_directory_step.addCopyFile(itch_install_disk_image_path, "linux/content/recovery.eee");
         _ = itch_directory_step.addCopyFile(itch_install_disk_image_path, "windows/content/recovery.eee");
 
-        const itch_meta = b.fmt("{X:0>4}_{s}", .{ std.fmt.parseInt(u64, commit[0 .. commit.len - 1], 0) catch 0, "FIR" });
-
-        const public_options = b.addOptions();
-        public_options.addOption(Version, "SANDEEE_VERSION", .{
-            .program = version.program,
-            .phase = version.phase,
-            .index = version.index,
-            .meta = itch_meta,
-        });
-        public_options.addOption([]const u8, "VERSION_TEXT", version_text);
-        public_options.addOption(bool, "is_demo", false);
-        public_options.addOption(bool, "disable_audio", false);
-        public_options.addOption(bool, "is_steam", false);
-        public_options.addOption(bool, "fake_steam", false);
-        public_options.addOption(bool, "default_panic", false);
-        public_options.addOption(bool, "enable_email", true);
-        public_options.addOption(bool, "is_game", true);
-
-        const public_options_module = public_options.createModule();
-
-        const exe_mod_pub_linux = b.createModule(.{
-            .root_source_file = b.path("src/main.zig"),
-            .target = target,
-            .optimize = .fast,
-            .error_tracing = true,
-            .imports = &.{
-                .{ .name = "zaudio", .module = zaudio_module },
-                .{ .name = "options", .module = public_options_module },
-                .{ .name = "wio", .module = wio_pub_linux },
-                .{ .name = "flags", .module = flags_module },
-                .{ .name = "zgl", .module = zgl_module },
-                .{ .name = "steam", .module = steam_module },
-                .{ .name = "zigimg", .module = zigimg_module },
-            },
-        });
-        exe_mod_pub_linux.addLibraryPath(b.path("deps/lib"));
-        exe_mod_pub_linux.linkLibrary(zaudio_pub_linux.artifact("miniaudio"));
-        addFileImports(b, exe_mod_pub_linux, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
+        const exe_mod_pub_linux = createModule(b, target, .fast, .{
+            .version_text = version_text,
+            .disable_audio = false,
+            .disable_email = false,
+            .default_panic = false,
+            .steam_mode = .off,
+            .is_demo = false,
+            .is_game = true,
+        }, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
 
         const exe_pub_linux = b.addExecutable(.{
             .name = "SandEEE (Itch Linux)",
@@ -1389,26 +1305,15 @@ pub fn build(b: *std.Build) !void {
 
         _ = itch_directory_step.addCopyFile(exe_pub_linux.getEmittedBin(), "linux/SandEEE");
 
-        const exe_mod_pub_windows = b.createModule(.{
-            .root_source_file = b.path("src/main.zig"),
-            .target = b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }),
-            .optimize = .fast,
-            .error_tracing = true,
-            .imports = &.{
-                .{ .name = "zaudio", .module = zaudio_module },
-                .{ .name = "options", .module = public_options_module },
-                .{ .name = "wio", .module = wio_pub_windows },
-                .{ .name = "flags", .module = flags_module },
-                .{ .name = "zgl", .module = zgl_module },
-                .{ .name = "steam", .module = steam_module },
-                .{ .name = "zigimg", .module = zigimg_module },
-                .{ .name = "win32", .module = win32_module },
-            },
-        });
-        exe_mod_pub_windows.addObjectFile(rc_file);
-        exe_mod_pub_windows.addLibraryPath(b.path("deps/dll"));
-        exe_mod_pub_windows.linkLibrary(zaudio_pub_windows.artifact("miniaudio"));
-        addFileImports(b, exe_mod_pub_windows, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
+        const exe_mod_pub_windows = createModule(b, b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }), .fast, .{
+            .version_text = version_text,
+            .disable_audio = false,
+            .disable_email = false,
+            .default_panic = false,
+            .steam_mode = .off,
+            .is_demo = false,
+            .is_game = true,
+        }, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
 
         const exe_pub_windows = b.addExecutable(.{
             .name = "SandEEE (Itch Windows)",
@@ -1441,76 +1346,36 @@ pub fn build(b: *std.Build) !void {
         _ = itch_directory_step.addCopyFile(itch_install_disk_image_path, "linux-demo/content/recovery.eee");
         _ = itch_directory_step.addCopyFile(itch_install_disk_image_path, "windows-demo/content/recovery.eee");
 
-        const itch_meta = b.fmt("{X:0>4}_{s}", .{ std.fmt.parseInt(u64, commit[0 .. commit.len - 1], 0) catch 0, "FID" });
-
-        const public_options = b.addOptions();
-        public_options.addOption(Version, "SANDEEE_VERSION", .{
-            .program = version.program,
-            .phase = version.phase,
-            .index = version.index,
-            .meta = itch_meta,
-        });
-        public_options.addOption([]const u8, "VERSION_TEXT", version_text);
-        public_options.addOption(bool, "is_demo", true);
-        public_options.addOption(bool, "disable_audio", false);
-        public_options.addOption(bool, "is_steam", false);
-        public_options.addOption(bool, "fake_steam", false);
-        public_options.addOption(bool, "default_panic", false);
-        public_options.addOption(bool, "enable_email", true);
-        public_options.addOption(bool, "is_game", true);
-
-        const public_options_module = public_options.createModule();
-
-        const exe_mod_pub_linux = b.createModule(.{
-            .root_source_file = b.path("src/main.zig"),
-            .target = target,
-            .optimize = .fast,
-            .error_tracing = true,
-            .imports = &.{
-                .{ .name = "zaudio", .module = zaudio_module },
-                .{ .name = "options", .module = public_options_module },
-                .{ .name = "wio", .module = wio_pub_linux },
-                .{ .name = "flags", .module = flags_module },
-                .{ .name = "zgl", .module = zgl_module },
-                .{ .name = "steam", .module = steam_module },
-                .{ .name = "zigimg", .module = zigimg_module },
-            },
-        });
-        exe_mod_pub_linux.addLibraryPath(b.path("deps/lib"));
-        exe_mod_pub_linux.linkLibrary(zaudio_pub_linux.artifact("miniaudio"));
-        addFileImports(b, exe_mod_pub_linux, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
+        const exe_mod_pub_linux = createModule(b, target, .fast, .{
+            .version_text = version_text,
+            .disable_audio = false,
+            .disable_email = false,
+            .default_panic = false,
+            .steam_mode = .off,
+            .is_demo = true,
+            .is_game = true,
+        }, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
 
         const exe_pub_linux = b.addExecutable(.{
-            .name = "SandEEE (Itch Linux)",
+            .name = "SandEEE (Itch Demo Linux)",
             .root_module = exe_mod_pub_linux,
             .use_llvm = true,
         });
 
         _ = itch_directory_step.addCopyFile(exe_pub_linux.getEmittedBin(), "linux-demo/SandEEE");
 
-        const exe_mod_pub_windows = b.createModule(.{
-            .root_source_file = b.path("src/main.zig"),
-            .target = b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }),
-            .optimize = .fast,
-            .error_tracing = true,
-            .imports = &.{
-                .{ .name = "zaudio", .module = zaudio_module },
-                .{ .name = "options", .module = public_options_module },
-                .{ .name = "wio", .module = wio_pub_windows },
-                .{ .name = "flags", .module = flags_module },
-                .{ .name = "zgl", .module = zgl_module },
-                .{ .name = "steam", .module = steam_module },
-                .{ .name = "zigimg", .module = zigimg_module },
-                .{ .name = "win32", .module = win32_module },
-            },
-        });
-        exe_mod_pub_windows.addObjectFile(rc_file);
-        exe_mod_pub_windows.addLibraryPath(b.path("deps/dll"));
-        exe_mod_pub_windows.linkLibrary(zaudio_pub_windows.artifact("miniaudio"));
-        addFileImports(b, exe_mod_pub_windows, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
+        const exe_mod_pub_windows = createModule(b, b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }), .fast, .{
+            .version_text = version_text,
+            .disable_audio = false,
+            .disable_email = false,
+            .default_panic = false,
+            .steam_mode = .off,
+            .is_demo = true,
+            .is_game = true,
+        }, content_path, ase_eia_builder_exe, era_builder_exe, eff_builder_exe);
 
         const exe_pub_windows = b.addExecutable(.{
-            .name = "SandEEE (Itch Windows)",
+            .name = "SandEEE (Itch Demo Windows)",
             .root_module = exe_mod_pub_windows,
             .use_llvm = true,
         });
