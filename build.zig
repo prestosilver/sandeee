@@ -266,7 +266,11 @@ pub fn createModule(
 
 pub fn build(b: *std.Build) !void {
     const optimize = b.standardOptimizeOption(.{});
-    const target = b.standardTargetOptions(.{});
+    const target = b.standardTargetOptions(.{
+        .default_target = .{
+            .cpu_model = .baseline,
+        },
+    });
 
     var commit = b.run(&.{ "git", "rev-list", "HEAD", "--count" });
 
