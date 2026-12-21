@@ -177,7 +177,7 @@ pub fn draw(self: *Font, params: drawParams) !void {
                 @max(@as(f32, 0), @min(scissor.h, params.pos.y + ((@as(f32, @floatFromInt(max_lines))) * self.size) - scissor.y));
     }
 
-    var vert_array = try VertArray.init(params.text.len * 6);
+    var vert_array: VertArray = try .capacity(params.text.len * 6);
 
     var current_line: usize = 0;
     var last_space: usize = 0;

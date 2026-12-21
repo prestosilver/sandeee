@@ -64,6 +64,9 @@ pub fn fromCfg(value: anytype) Color {
     if (@TypeOf(value) == @EnumLiteral())
         return @field(Color, @tagName(value));
 
+    if (@TypeOf(value) == comptime_float)
+        return .gray(value);
+
     return .{
         .r = value.r,
         .g = value.g,

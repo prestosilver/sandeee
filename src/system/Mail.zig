@@ -63,29 +63,24 @@ pub const Email = struct {
         },
         debug,
 
-        pub fn toString(self: *const Self) ![]const u8 {
-            var result: std.array_list.Managed(u8) = .init(allocator);
-            defer result.deinit();
+        pub fn format(self: Self, writer: anytype) !void {
+            try writer.print("{c}", .{@backingInt(self)});
 
-            try result.append(@backingInt(self.*));
-
-            switch (self.*) {
+            switch (self) {
                 .none, .view, .debug => {},
-                .submit_contains => |r| try result.print("{s}", .{r.conts}),
-                .shell_run => |r| try result.print("{s}", .{r.cmd}),
+                .submit_contains => |r| try writer.print("{s}", .{r.conts}),
+                .shell_run => |r| try writer.print("{s}", .{r.cmd}),
                 .submit_runs => |r| if (r.input) |input|
-                    try result.print(">{s}||{s}", .{ input, r.conts })
+                    try writer.print(">{s}||{s}", .{ input, r.conts })
                 else
-                    try result.print("{s}", .{r.conts}),
+                    try writer.print("{s}", .{r.conts}),
                 .submit_lib => |r| if (r.input) |input|
-                    try result.print(">{s}||{s}||{s}", .{ input, r.libfn, r.conts })
+                    try writer.print(">{s}||{s}||{s}", .{ input, r.libfn, r.conts })
                 else
-                    try result.print("{s}||{s}", .{ r.libfn, r.conts }),
-                .logins => |r| try result.print("{}", .{r.count}),
-                .sys_call => |r| try result.print("{}", .{r.id}),
+                    try writer.print("{s}||{s}", .{ r.libfn, r.conts }),
+                .logins => |r| try writer.print("{}", .{r.count}),
+                .sys_call => |r| try writer.print("{}", .{r.id}),
             }
-
-            return result.toOwnedSlice();
         }
 
         pub fn deinit(self: *const Self) void {
@@ -118,12 +113,23 @@ pub const Email = struct {
     contents: []const u8,
     deps: []u8,
 
-    viewed: bool = false,
-    is_complete: bool = false,
+    tags: packed struct(u8) {
+        viewed: bool = false,
+        is_complete: bool = false,
+        _: u6 = undefined,
+    } = .{},
     show: bool = true,
     condition: []Condition = &.{},
     box: u8 = 0,
     id: u8 = 0,
+
+    pub fn format(self: Email, writer: anytype) !void {
+        try writer.print(
+            \\{{ .from = "{s}", .to = "{s}", .subject = "{s}", .contents = "
+            \\{s}
+            \\", .deps = {any}, .id = {} }}
+        , .{ self.from, self.to, self.subject, self.contents, self.deps, self.id });
+    }
 
     pub fn lessThan(_: bool, a: Email, b: Email) bool {
         return a.id < b.id;
@@ -141,14 +147,20 @@ pub const Email = struct {
 
         var reader_buffer: [1024]u8 = undefined;
         var reader = file.reader(util.io, &reader_buffer);
-        var contents: std.array_list.Managed(u8) = .init(allocator);
         var input: ?[]const u8 = null;
-        var deps: std.array_list.Managed(u8) = .init(allocator);
-        var condition: std.array_list.Managed(Condition) = .init(allocator);
 
-        while (try reader.interface.takeDelimiter('\n')) |line| {
-            _ = std.mem.replace(u8, line, "EEE", strings.EEE, line);
-            _ = std.mem.replace(u8, line, "Epsilon", strings.E ++ "psilon", line);
+        var contents: std.ArrayList(u8) = .empty;
+        defer contents.deinit(allocator);
+
+        var deps: std.ArrayList(u8) = .empty;
+        defer deps.deinit(allocator);
+
+        var condition: std.ArrayList(Condition) = .empty;
+        defer condition.deinit(allocator);
+
+        while (try reader.interface.takeDelimiter('\n')) |raw_line| {
+            const line = try strings.unescapeEEEchRT(raw_line);
+            defer allocator.free(line);
 
             if (std.mem.startsWith(u8, line, "id: ")) {
                 result.id = try std.fmt.parseInt(u8, line[4..], 0);
@@ -161,19 +173,19 @@ pub const Email = struct {
             } else if (std.mem.startsWith(u8, line, "sub: ")) {
                 result.subject = try allocator.dupe(u8, line[5..]);
             } else if (std.mem.startsWith(u8, line, "deps: ")) {
-                try deps.append(try std.fmt.parseInt(u8, line[6..], 0));
+                try deps.append(allocator, try std.fmt.parseInt(u8, line[6..], 0));
             } else if (std.mem.startsWith(u8, line, "submit: ")) {
                 return error.BadParse;
             } else if (std.mem.startsWith(u8, line, "input: ")) {
                 input = try allocator.dupe(u8, line[7..]);
             } else if (std.mem.startsWith(u8, line, "shell: ")) {
-                try condition.append(.{
+                try condition.append(allocator, .{
                     .shell_run = .{
                         .cmd = try allocator.dupe(u8, line[7..]),
                     },
                 });
             } else if (std.mem.startsWith(u8, line, "runs: ")) {
-                try condition.append(.{
+                try condition.append(allocator, .{
                     .submit_runs = .{
                         .input = input,
                         .conts = try allocator.dupe(u8, line[6..]),
@@ -183,7 +195,7 @@ pub const Email = struct {
                 input = null;
             } else if (std.mem.startsWith(u8, line, "libruns: ")) {
                 if (std.mem.indexOf(u8, line[9..], ":")) |idx| {
-                    try condition.append(.{
+                    try condition.append(allocator, .{
                         .submit_lib = .{
                             .input = input,
                             .libfn = try allocator.dupe(u8, line[9 .. 9 + idx]),
@@ -194,38 +206,37 @@ pub const Email = struct {
 
                 input = null;
             } else if (std.mem.startsWith(u8, line, "contains: ")) {
-                try condition.append(.{
+                try condition.append(allocator, .{
                     .submit_contains = .{
                         .conts = try allocator.dupe(u8, line[10..]),
                     },
                 });
             } else if (std.mem.startsWith(u8, line, "sys: ")) {
-                try condition.append(.{
+                try condition.append(allocator, .{
                     .sys_call = .{
                         .id = try std.fmt.parseInt(u8, line[5..], 10),
                     },
                 });
             } else if (std.mem.startsWith(u8, line, "logins: ")) {
-                try condition.append(.{
+                try condition.append(allocator, .{
                     .logins = .{
                         .count = try std.fmt.parseInt(u64, line[8..], 10),
                     },
                 });
             } else if (std.mem.eql(u8, line, "view")) {
-                try condition.append(.view);
+                try condition.append(allocator, .view);
             } else if (std.mem.eql(u8, line, "hide")) {
                 result.show = false;
             } else if (std.mem.eql(u8, line, "debug")) {
-                try condition.append(.debug);
+                try condition.append(allocator, .debug);
             } else {
-                try contents.appendSlice(line);
-                try contents.appendSlice("\n");
+                try contents.print(allocator, "{s}\n", .{line});
             }
         }
 
-        result.contents = try contents.toOwnedSlice();
-        result.deps = try deps.toOwnedSlice();
-        result.condition = try condition.toOwnedSlice();
+        result.contents = try contents.toOwnedSlice(allocator);
+        result.deps = try deps.toOwnedSlice(allocator);
+        result.condition = try condition.toOwnedSlice(allocator);
 
         return result;
     }
@@ -233,6 +244,14 @@ pub const Email = struct {
 
 var emails: std.ArrayList(Email) = .empty;
 var boxes: std.ArrayList([]const u8) = .empty;
+
+pub inline fn getEmails() []const Email {
+    return emails.items;
+}
+
+pub inline fn getBoxes() []const []const u8 {
+    return boxes.items;
+}
 
 pub fn init() !void {
     emails.clearAndFree(allocator);
@@ -269,7 +288,7 @@ pub fn getPc(box: usize) u8 {
     return @as(u8, @intFromFloat(comp / total * 100));
 }
 
-pub fn getEmailUnlocks(email: *Email) bool {
+pub fn getEmailUnlocks(email: *const Email) bool {
     for (emails.items) |dep| {
         if (dep.box != email.box) continue;
         if (std.mem.indexOf(u8, dep.deps, &.{email.id})) |_| {
@@ -280,14 +299,14 @@ pub fn getEmailUnlocks(email: *Email) bool {
     return false;
 }
 
-pub fn getEmailVisible(email: *Email, user: []const u8) bool {
+pub fn getEmailVisible(email: *const Email, user: []const u8) bool {
     if (!email.show) return false;
     if (!(std.mem.eql(u8, user, email.from) or std.mem.eql(u8, user, "admin@eee.org") or std.mem.eql(u8, user, email.to) or std.mem.eql(u8, "prestosilver", email.from))) return false;
 
     for (emails.items) |dep| {
         if (dep.box != email.box) continue;
         if (std.mem.indexOf(u8, email.deps, &.{dep.id})) |_| {
-            if (!dep.is_complete) return false;
+            if (!dep.tags.is_complete) return false;
         }
     }
 
@@ -295,7 +314,7 @@ pub fn getEmailVisible(email: *Email, user: []const u8) bool {
 }
 
 pub fn setEmailComplete(email: *Email) !void {
-    email.is_complete = true;
+    email.tags.is_complete = true;
     if (Mail.getEmailUnlocks(email)) {
         for (emails.items) |*dep| {
             if (dep.box != email.box) continue;
@@ -374,24 +393,25 @@ pub fn syscallRunEvent(event: system_events.EventSyscallRun) !void {
 }
 
 pub fn saveStateFile(path: []const u8) !void {
-    var start: std.array_list.Managed(u8) = .init(allocator);
-    defer start.deinit();
+    var cont: std.ArrayList(u8) = .empty;
+    defer cont.deinit(allocator);
 
-    try start.append(@intCast(boxes.items.len));
+    try cont.append(allocator, @intCast(boxes.items.len));
 
     for (boxes.items) |boxname| {
-        try start.append(@intCast(boxname.len));
-        try start.appendSlice(boxname);
+        try cont.append(allocator, @intCast(boxname.len));
+        try cont.appendSlice(allocator, boxname);
     }
 
-    const conts = try allocator.alloc(u8, start.items.len + 256 * boxes.items.len);
-    defer allocator.free(conts);
-    @memcpy(conts[0..start.items.len], start.items);
-    @memset(conts[start.items.len..], 0);
+    const header_len = cont.items.len;
+
+    try cont.resize(allocator, header_len + 256 * boxes.items.len);
+    @memset(cont.items[header_len..], 0);
 
     for (emails.items) |*email| {
-        if (email.viewed) conts[start.items.len + @as(usize, @intCast(email.box)) * 256 + email.id] |= 1 << 0;
-        if (email.is_complete) conts[start.items.len + @as(usize, @intCast(email.box)) * 256 + email.id] |= 1 << 1;
+        const box_id: usize = @intCast(email.box);
+
+        cont.items[header_len + box_id * 256 + email.id] = @backingInt(email.tags);
     }
 
     const root = try files.FolderLink.resolve(.root);
@@ -401,7 +421,7 @@ pub fn saveStateFile(path: []const u8) !void {
         else => return err,
     };
 
-    try root.writeFile(path, conts, null);
+    try root.writeFile(path, cont.items, null);
 }
 
 pub fn loadStateFile(path: []const u8) !void {
@@ -433,8 +453,7 @@ pub fn loadStateFile(path: []const u8) !void {
                 for (emails.items) |*email| {
                     if (email.box != boxidx) continue;
 
-                    email.viewed = (conts[startidx + email.id + 256 * nameidx] & (1 << 0)) != 0;
-                    email.is_complete = (conts[startidx + email.id + 256 * nameidx] & (1 << 1)) != 0;
+                    email.tags = @fromBackingInt(conts[startidx + email.id + 256 * nameidx]);
                 }
             }
         }
@@ -445,11 +464,12 @@ pub fn append(e: Email) !void {
     try emails.append(allocator, e);
 }
 
-pub fn exportData() ![]u8 {
-    var result: std.array_list.Managed(u8) = .init(allocator);
+pub fn exportData() ![]const u8 {
+    var result: std.ArrayList(u8) = .empty;
+    defer result.deinit(allocator);
 
     const len = std.mem.toBytes(emails.items.len)[0..4];
-    try result.appendSlice(len);
+    try result.appendSlice(allocator, len);
 
     for (emails.items) |email| {
         // TODO: fix conds
@@ -462,31 +482,29 @@ pub fn exportData() ![]u8 {
         const subject_length = std.mem.toBytes(email.subject.len)[0..4];
         const content_length = std.mem.toBytes(email.contents.len)[0..4];
 
-        try result.appendSlice(&id_string);
-        try result.appendSlice(&show);
+        try result.appendSlice(allocator, &id_string);
+        try result.appendSlice(allocator, &show);
 
-        try result.appendSlice(conds_length);
-        for (email.condition) |input| {
-            const t = try input.toString();
-            defer allocator.free(t);
+        try result.appendSlice(allocator, conds_length);
+        for (email.condition) |input| try result.print(allocator, "{f}\x00", .{input});
 
-            try result.appendSlice(t);
-            try result.append(0);
-        }
+        try result.appendSlice(allocator, deps_length);
+        try result.appendSlice(allocator, email.deps);
 
-        try result.appendSlice(deps_length);
-        try result.appendSlice(email.deps);
-        try result.appendSlice(to_length);
-        try result.appendSlice(email.to);
-        try result.appendSlice(from_length);
-        try result.appendSlice(email.from);
-        try result.appendSlice(subject_length);
-        try result.appendSlice(email.subject);
-        try result.appendSlice(content_length);
-        try result.appendSlice(email.contents);
+        try result.appendSlice(allocator, to_length);
+        try result.appendSlice(allocator, email.to);
+
+        try result.appendSlice(allocator, from_length);
+        try result.appendSlice(allocator, email.from);
+
+        try result.appendSlice(allocator, subject_length);
+        try result.appendSlice(allocator, email.subject);
+
+        try result.appendSlice(allocator, content_length);
+        try result.appendSlice(allocator, email.contents);
     }
 
-    return try result.toOwnedSlice();
+    return try result.toOwnedSlice(allocator);
 }
 
 pub fn loadFromFolder(path: []const u8) !void {
@@ -519,8 +537,8 @@ pub fn loadFromFolder(path: []const u8) !void {
         fidx += 4;
 
         for (start..start + count) |idx| {
-            emails.items[idx].viewed = false;
-            emails.items[idx].is_complete = false;
+            emails.items[idx].tags.viewed = false;
+            emails.items[idx].tags.is_complete = false;
 
             emails.items[idx].id = conts[fidx];
             fidx += 1;

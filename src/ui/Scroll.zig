@@ -133,7 +133,7 @@ pub fn draw(element: *Element) void {
         const ratio = std.math.clamp(viewport.h / self.content_size.y, 0, 1);
         const thumb_h = @max(SCROLLBAR_MIN_THUMB, viewport.h * ratio);
         var thumb_y = self.scroll.y / self.content_size.y * viewport.h;
-        thumb_y = std.math.clamp(thumb_y, 0, viewport.h - thumb_h);
+        thumb_y = std.math.clamp(thumb_y, 0, @max(0, viewport.h - thumb_h));
 
         const thumb: Rect = .{
             .x = element.bounds_abs.x + viewport.w + self.bar_pad,
@@ -156,7 +156,7 @@ pub fn draw(element: *Element) void {
         const ratio = std.math.clamp(viewport.w / self.content_size.x, 0, 1);
         const thumb_w = @max(SCROLLBAR_MIN_THUMB, viewport.w * ratio);
         var thumb_x = self.scroll.x / self.content_size.x * viewport.w;
-        thumb_x = std.math.clamp(thumb_x, 0, viewport.w - thumb_w);
+        thumb_x = std.math.clamp(thumb_x, 0, @max(0, viewport.w - thumb_w));
 
         const thumb: Rect = .{
             .x = element.bounds_abs.x + thumb_x + self.bar_pad,

@@ -58,21 +58,21 @@ pub const Quad = struct {
 
 const VertArray = @This();
 
-array: std.array_list.Managed(Vert),
-qarray: std.array_list.Managed(Quad),
+array: std.ArrayList(Vert),
+qarray: std.ArrayList(Quad),
 
-pub const none: VertArray = .{ .array = .init(allocator), .qarray = .init(allocator) };
+pub const empty: VertArray = .{ .array = .empty, .qarray = .empty };
 
-pub fn init(cap: usize) !VertArray {
+pub fn capacity(cap: usize) !VertArray {
     return VertArray{
         .array = try .initCapacity(allocator, cap),
         .qarray = try .initCapacity(allocator, cap),
     };
 }
 
-pub fn deinit(va: *const VertArray) void {
-    va.array.deinit();
-    va.qarray.deinit();
+pub fn deinit(va: *VertArray) void {
+    va.array.deinit(allocator);
+    va.qarray.deinit(allocator);
 }
 
 pub fn items(va: *const VertArray) []const Vert {
@@ -147,7 +147,7 @@ const QuadParams = struct {
 };
 
 pub fn appendQuad(va: *VertArray, dest: Rect, src: Rect, params: QuadParams) !void {
-    try va.qarray.append(.{
+    try va.qarray.append(allocator, .{
         .sxo = src.x,
         .syo = src.y,
         .sxs = src.w - 1.0,
@@ -166,7 +166,7 @@ pub fn appendQuad(va: *VertArray, dest: Rect, src: Rect, params: QuadParams) !vo
 }
 
 pub fn append(va: *VertArray, pos: Vec3, uv: Vec2, color: Color) !void {
-    try va.array.append(Vert{
+    try va.array.append(allocator, .{
         .x = pos.x,
         .y = pos.y,
         .z = pos.z,

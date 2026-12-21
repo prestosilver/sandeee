@@ -19,6 +19,8 @@ const strings = sandeee_data.strings;
 const fake = system.pseudo;
 
 pub var named_paths: std.EnumArray(NamedPath, ?*Folder) = .initFill(null);
+pub var root_out: ?[]const u8 = null;
+pub var enable_extr = false;
 
 pub const root_prefix = if (builtin.is_test)
     "zig-out/bin/"
@@ -71,9 +73,6 @@ pub const FolderLink = union(LinkKind) {
         }
     }
 };
-
-pub var root_out: ?[]const u8 = null;
-pub var enable_extr = false;
 
 pub fn getExtrPath() ?[]const u8 {
     if (!enable_extr)
@@ -491,10 +490,10 @@ pub const Folder = struct {
             const settings = try allocator.dupe(u8, try settings_file.read(null));
             defer allocator.free(settings);
 
-            var files = std.array_list.Managed(*File).init(allocator);
-            defer files.deinit();
-            try rec_disk.getFilesRec(&files, false);
+            var files: std.ArrayList(*File) = .empty;
+            defer files.deinit(allocator);
 
+            try rec_disk.getFilesRec(&files, false);
             for (files.items) |file| {
                 if (file.data != .disk) continue;
 
@@ -513,8 +512,8 @@ pub const Folder = struct {
             const new_settings_file = try root_disk.getFile(strings.SETTINGS_PATH);
             try new_settings_file.write(settings, null);
         } else {
-            var files = std.array_list.Managed(*File).init(allocator);
-            defer files.deinit();
+            var files: std.ArrayList(*File) = .empty;
+            defer files.deinit(allocator);
             try rec_disk.getFilesRec(&files, false);
 
             for (files.items) |file| {
@@ -606,8 +605,8 @@ pub const Folder = struct {
     }
 
     pub fn write(self: *Folder, file: std.Io.File) !void {
-        var folders = std.array_list.Managed(*const Folder).init(allocator);
-        defer folders.deinit();
+        var folders: std.ArrayList(*const Folder) = .empty;
+        defer folders.deinit(allocator);
         try self.getFoldersRec(&folders, false);
 
         var writer = file.writer(util.io, &.{});
@@ -618,8 +617,8 @@ pub const Folder = struct {
             try writer.interface.writeAll(folder.name);
         }
 
-        var files = std.array_list.Managed(*File).init(allocator);
-        defer files.deinit();
+        var files: std.ArrayList(*File) = .empty;
+        defer files.deinit(allocator);
         try self.getFilesRec(&files, false);
 
         try writer.interface.writeInt(u32, @intCast(files.items.len), .big);
@@ -720,9 +719,9 @@ pub const Folder = struct {
         return self.folders;
     }
 
-    pub fn getFoldersRec(self: *const Folder, folders: *std.array_list.Managed(*const Folder), ignore_siblings: bool) !void {
+    pub fn getFoldersRec(self: *const Folder, folders: *std.ArrayList(*const Folder), ignore_siblings: bool) !void {
         if (self.ext == null and !self.protected) {
-            try folders.append(self);
+            try folders.append(allocator, self);
         }
 
         if (!ignore_siblings)
@@ -735,7 +734,7 @@ pub const Folder = struct {
         }
     }
 
-    pub fn getFilesRec(self: *const Folder, files: *std.array_list.Managed(*File), ignore_siblings: bool) !void {
+    pub fn getFilesRec(self: *const Folder, files: *std.ArrayList(*File), ignore_siblings: bool) !void {
         if (self.ext == null and !self.protected) {
             if (self.protected) return;
             if (self.ext != null) return;
@@ -743,7 +742,7 @@ pub const Folder = struct {
             var file_node = self.files;
             while (file_node) |file| : (file_node = file.next_sibling) {
                 if (file.data == .disk)
-                    try files.append(file);
+                    try files.append(allocator, file);
             }
 
             if (self.folders) |folder|
@@ -1103,44 +1102,46 @@ pub const Folder = struct {
         allocator.destroy(self);
     }
 
-    pub fn toStr(self: *Folder) !std.array_list.Managed(u8) {
-        var result = std.array_list.Managed(u8).init(allocator);
+    pub fn toStr(self: *Folder) ![]const u8 {
+        var result: std.ArrayList(u8) = .empty;
+        defer result.deinit(allocator);
 
-        var folders = std.array_list.Managed(*const Folder).init(allocator);
-        defer folders.deinit();
+        var folders: std.ArrayList(*const Folder) = .empty;
+        defer folders.deinit(allocator);
         try self.getFoldersRec(&folders, false);
 
         var len = [4]u8{ 0, 0, 0, 0 };
 
         std.mem.writeInt(u32, &len, @as(u32, @intCast(folders.items.len)), .big);
-        try result.appendSlice(&len);
+        try result.appendSlice(allocator, &len);
         for (folders.items) |folder| {
             std.mem.writeInt(u32, &len, @as(u32, @intCast(folder.name.len)), .big);
-            try result.appendSlice(&len);
-            try result.appendSlice(folder.name);
+            try result.appendSlice(allocator, &len);
+            try result.appendSlice(allocator, folder.name);
         }
 
-        var files = std.array_list.Managed(*File).init(allocator);
-        defer files.deinit();
+        var files: std.ArrayList(*File) = .empty;
+        defer files.deinit(allocator);
         try self.getFilesRec(&files, false);
 
-        std.mem.writeInt(u32, &len, @as(u32, @intCast(files.items.len)), .big);
-        try result.appendSlice(&len);
+        std.mem.writeInt(u32, &len, @intCast(files.items.len), .big);
+        try result.appendSlice(allocator, &len);
         for (files.items) |file| {
             if (file.data == .disk) {
-                std.mem.writeInt(u32, &len, @as(u32, @intCast(file.name.len)), .big);
-                try result.appendSlice(&len);
-                try result.appendSlice(file.name);
-                std.mem.writeInt(u32, &len, @as(u32, @intCast(file.data.disk.len)), .big);
-                try result.appendSlice(&len);
-                try result.appendSlice(file.data.disk);
+                std.mem.writeInt(u32, &len, @intCast(file.name.len), .big);
+                try result.appendSlice(allocator, &len);
+                try result.appendSlice(allocator, file.name);
+                std.mem.writeInt(u32, &len, @intCast(file.data.disk.len), .big);
+                try result.appendSlice(allocator, &len);
+                try result.appendSlice(allocator, file.data.disk);
             }
         }
-        return result;
+
+        return result.toOwnedSlice(allocator);
     }
 };
 
-pub fn toStr() !std.array_list.Managed(u8) {
+pub fn toStr() ![]const u8 {
     return (try FolderLink.resolve(.root)).toStr();
 }
 

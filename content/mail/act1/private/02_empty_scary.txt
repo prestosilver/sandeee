@@ -1,5 +1,5 @@
 id: 2
 deps: 0
-from: EEE
+from: %E%E%E
 to: joe_m@eee.org
-sub: EEE owns you.
+sub: %E%E%E owns you.

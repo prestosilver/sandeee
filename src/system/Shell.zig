@@ -256,7 +256,7 @@ fn todo(name: []const u8) struct { []const u8, ShellCommand } {
 
 pub fn getVMResult(self: *Shell) !?Result {
     if (self.vm) |vm_handle| {
-        const data = try Vm.Manager.getOutput(vm_handle);
+        var data = try Vm.Manager.getOutput(vm_handle);
         defer data.deinit();
 
         if (data.done) self.vm = null;

@@ -258,6 +258,7 @@ pub fn build(b: *std.Build) !void {
     options.addOption(bool, "fake_steam", steam_mode == .fake);
     options.addOption(bool, "default_panic", default_panic);
     options.addOption(bool, "enable_email", !disable_email);
+    options.addOption(bool, "is_game", true);
     const options_module = options.createModule();
 
     const options_host = b.addOptions();
@@ -273,6 +274,7 @@ pub fn build(b: *std.Build) !void {
     options_host.addOption(bool, "fake_steam", false);
     options_host.addOption(bool, "default_panic", true);
     options_host.addOption(bool, "enable_email", false);
+    options_host.addOption(bool, "is_game", false);
     const options_host_module = options_host.createModule();
 
     const exe_module = b.createModule(.{
@@ -1156,6 +1158,7 @@ pub fn build(b: *std.Build) !void {
         public_options.addOption(bool, "fake_steam", false);
         public_options.addOption(bool, "default_panic", false);
         public_options.addOption(bool, "enable_email", true);
+        public_options.addOption(bool, "is_game", true);
 
         const public_options_module = public_options.createModule();
 
@@ -1256,6 +1259,7 @@ pub fn build(b: *std.Build) !void {
         public_options.addOption(bool, "fake_steam", false);
         public_options.addOption(bool, "default_panic", false);
         public_options.addOption(bool, "enable_email", true);
+        public_options.addOption(bool, "is_game", true);
 
         const public_options_module = public_options.createModule();
 
@@ -1354,6 +1358,7 @@ pub fn build(b: *std.Build) !void {
         public_options.addOption(bool, "fake_steam", false);
         public_options.addOption(bool, "default_panic", false);
         public_options.addOption(bool, "enable_email", true);
+        public_options.addOption(bool, "is_game", true);
 
         const public_options_module = public_options.createModule();
 
@@ -1452,6 +1457,7 @@ pub fn build(b: *std.Build) !void {
         public_options.addOption(bool, "fake_steam", false);
         public_options.addOption(bool, "default_panic", false);
         public_options.addOption(bool, "enable_email", true);
+        public_options.addOption(bool, "is_game", true);
 
         const public_options_module = public_options.createModule();
 

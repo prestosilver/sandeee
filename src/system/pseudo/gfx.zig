@@ -30,7 +30,7 @@ const window_events = events.windows;
 
 const Window = drawers.Window;
 
-pub var texture_idx: u8 = 0;
+var texture_idx: u8 = 0;
 
 pub const new = struct {
     pub fn read(_: ?*Vm) files.FileError![]const u8 {

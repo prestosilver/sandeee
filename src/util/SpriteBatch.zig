@@ -125,8 +125,8 @@ pub const QueueEntry = struct {
 
 pub var global: Self = .{};
 
-prev_queue: std.array_list.Managed(QueueEntry) = .init(allocator),
-queue: std.array_list.Managed(QueueEntry) = .init(allocator),
+prev_queue: std.ArrayList(QueueEntry) = .empty,
+queue: std.ArrayList(QueueEntry) = .empty,
 buffers: []zgl.Buffer = &.{},
 qbuffers: []zgl.Buffer = &.{},
 scissor: ?Rect = null,
@@ -166,15 +166,15 @@ pub fn addEntry(sb: *Self, entry: *const QueueEntry) Error!void {
         std.meta.eql(new_entry.scissor, sb.queue.getLast().scissor) and
         new_entry.clear == null and sb.queue.getLast().clear == null)
     {
-        try sb.queue.items[sb.queue.items.len - 1].verts.array.appendSlice(new_entry.verts.items());
-        try sb.queue.items[sb.queue.items.len - 1].verts.qarray.appendSlice(new_entry.verts.quads());
+        try sb.queue.items[sb.queue.items.len - 1].verts.array.appendSlice(allocator, new_entry.verts.items());
+        try sb.queue.items[sb.queue.items.len - 1].verts.qarray.appendSlice(allocator, new_entry.verts.quads());
 
         new_entry.verts.deinit();
 
         return;
     } else {
         new_entry.texture = try entry.texture.dupe();
-        try sb.queue.append(new_entry);
+        try sb.queue.append(allocator, new_entry);
     }
 }
 
@@ -350,18 +350,18 @@ pub fn clear(sb: *Self) Error!void {
     }
 }
 
-pub fn deinit(self: *const Self) void {
+pub fn deinit(self: *Self) void {
     for (self.prev_queue.items) |*e| {
         e.verts.deinit();
         e.texture.deinit();
     }
-    self.prev_queue.deinit();
+    self.prev_queue.deinit(allocator);
 
     for (self.queue.items) |*e| {
         e.verts.deinit();
         e.texture.deinit();
     }
-    self.queue.deinit();
+    self.queue.deinit(allocator);
 
     allocator.free(self.qbuffers);
     allocator.free(self.buffers);

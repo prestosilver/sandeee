@@ -57,17 +57,17 @@ pub const LauncherData = struct {
         const root = try files.FolderLink.resolve(.root);
         const folder = root.getFolder("conf/apps") catch return &.{};
 
-        var result: std.array_list.Managed(Eln) = .init(allocator);
-        defer result.deinit();
+        var result: std.ArrayList(Eln) = .empty;
+        defer result.deinit(allocator);
 
         var sub_file = try folder.getFiles();
         while (sub_file) |file| : (sub_file = file.next_sibling) {
-            try result.append(try Eln.parse(file));
+            try result.append(allocator, try Eln.parse(file));
         }
 
         self.max_sprites = @max(self.max_sprites, @as(u8, @intCast(result.items.len)));
 
-        return try allocator.dupe(Eln, result.items);
+        return try result.toOwnedSlice(allocator);
     }
 
     pub fn refresh(self: *Self) !void {

@@ -23,14 +23,14 @@ pub fn write_console(stdout: std.Io.Terminal, input: []const u8) !void {
     try stdout.writer.writeAll(text);
 }
 
+pub var input_mutex: std.Io.Mutex = .init;
+pub var disk: []const u8 = "headless.eee";
 pub var is_headless = false;
 
-pub var input_mutex: std.Io.Mutex = .init;
 var input_ch_buffer: [32]u8 = undefined;
 var input_queue: std.Deque(u8) = .initBuffer(&input_ch_buffer);
-pub var last_input: usize = 0;
-pub var last_processed_input: usize = 0;
-pub var disk: []const u8 = "headless.eee";
+var last_input: usize = 0;
+var last_processed_input: usize = 0;
 
 pub fn pushInput(input: u8) !void {
     try input_mutex.lock(util.io);

@@ -23,7 +23,7 @@ pub const GraphData = struct {
     max: f32 = 1.0,
 
     pub fn getVerts(self: *const GraphData, pos: Vec3) !VertArray {
-        var result = try VertArray.init(self.data.len * 6);
+        var result: VertArray = try .capacity(self.data.len * 6);
 
         for (self.data[1..], self.data[0 .. self.data.len - 1], 0..) |point, prev, idx| {
             const cx = (@as(f32, @floatFromInt(idx)) + 1) * (self.size.w / @as(f32, @floatFromInt(self.data.len - 1)));

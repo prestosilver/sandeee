@@ -11,8 +11,8 @@ pub fn ResourceManager(comptime T: type) type {
 
         const Map = std.StringHashMap(*T);
 
-        pub var lock: std.Io.Mutex = .init;
-        pub var resources: Map = .init(allocator);
+        var lock: std.Io.Mutex = .init;
+        var resources: Map = .init(allocator);
 
         pub fn deinit() void {
             lock.lock(util.io) catch @panic(@typeName(T) ++ "Manager lock failed");

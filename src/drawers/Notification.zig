@@ -39,7 +39,7 @@ pub const NotificationData = struct {
     pub fn getVerts(_: *const NotificationData, pos: Vec3) !VertArray {
         const target2d = Graphics.getSize().toVec2().sub(.{ .x = 260, .y = 100 + 80 * pos.x });
 
-        var result = try VertArray.init(9 * 6);
+        var result: VertArray = try .capacity(9 * 6);
 
         const targetpos = target2d.toVec3();
 

@@ -27,34 +27,38 @@ pub const NAME = "help";
 pub const DESCRIPTION = "Prints a help message";
 pub const HELP = "help [:help]";
 
-pub fn help(shell: *Shell, _: *Shell.Params) !Shell.Result {
-    var data: std.array_list.Managed(u8) = .init(allocator);
-    defer data.deinit();
+pub fn addHelp(data: *std.ArrayList(u8), comptime help_data: anytype) !void {
+    inline for (help_data) |help_group| {
+        try data.print(allocator,
+            \\
+            \\{s}
+            \\{s}
+            \\
+        , .{ help_group.name, @as([help_group.name.len]u8, @splat('-')) });
 
-    try data.appendSlice("Sh" ++ strings.EEE ++ "ll Help:\n" ++ "=============\n");
-    if (shell.headless or builtin.is_test) {
-        inline for (Shell.headless_help_data) |help_group| {
-            try data.append('\n');
-            try data.appendSlice(help_group.name ++ "\n");
-            try data.appendNTimes('-', help_group.name.len);
-            try data.append('\n');
-            inline for (help_group.cmds) |command| {
-                try data.appendSlice(std.fmt.comptimePrint("{s} - {s}\n", .{ command.@"1".name, command.@"1".desc }));
-            }
-        }
-    } else {
-        inline for (Shell.help_data) |help_group| {
-            try data.append('\n');
-            try data.appendSlice(help_group.name ++ "\n");
-            try data.appendNTimes('-', help_group.name.len);
-            try data.append('\n');
-            inline for (help_group.cmds) |command| {
-                try data.appendSlice(std.fmt.comptimePrint("{s} - {s}\n", .{ command.@"1".name, command.@"1".desc }));
-            }
-        }
+        inline for (help_group.cmds) |command|
+            try data.print(allocator,
+                \\{s} - {s}
+                \\
+            , .{ command.@"1".name, command.@"1".desc });
     }
+}
+
+pub fn help(shell: *Shell, _: *Shell.Params) !Shell.Result {
+    var data: std.ArrayList(u8) = .empty;
+    defer data.deinit(allocator);
+
+    try data.print(allocator, &strings.unescapeEEEch(
+        \\Sh%E%E%Ell Help:
+        \\=============
+    ), .{});
+
+    if (shell.headless or builtin.is_test)
+        try addHelp(&data, Shell.headless_help_data)
+    else
+        try addHelp(&data, Shell.help_data);
 
     return .{
-        .data = try data.toOwnedSlice(),
+        .data = try data.toOwnedSlice(allocator),
     };
 }

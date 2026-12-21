@@ -30,7 +30,7 @@ pub const WallData = struct {
     mode: Mode = .center,
 
     pub fn getVerts(self: *const WallData, _: Vec3) !VertArray {
-        var result = try VertArray.init(6);
+        var result: VertArray = try .capacity(6);
 
         const par: *const SpriteBatch.Drawer(WallData) = @fieldParentPtr("data", self);
         const size = (TextureManager.get(par.texture.atlas) orelse return result).size;

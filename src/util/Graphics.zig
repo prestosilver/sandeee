@@ -29,8 +29,6 @@ const gl_options: wio.GlOptions = .{};
 
 const DEFAULT_REFRESH_RATE = 60;
 
-pub var is_init = false;
-
 var window: wio.Window = undefined;
 var gl_context: wio.GlContext = undefined;
 var event_queue: wio.EventQueue = .empty;
@@ -38,6 +36,7 @@ var gl_lock: std.Io.Mutex = .init;
 var clear_color: Color = .black;
 var size: Size = .zero;
 var refresh_rate: f32 = DEFAULT_REFRESH_RATE;
+var is_init = false;
 
 const GfxError = error{};
 

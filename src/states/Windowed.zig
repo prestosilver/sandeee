@@ -57,6 +57,10 @@ const Loader = loaders.Loader;
 
 const GSWindowed = @This();
 
+const MAX_WINDOWS = 128;
+const MAX_NOTIFICATIONS = 128;
+const MAX_POPUPS = 256;
+
 dragging_mode: Window.Data.DragMode = .none,
 dragging_start: Vec2 = .{},
 dragging_window: ?*Window = null,
@@ -64,9 +68,12 @@ dragging_popup: ?*Popup = null,
 down: bool = false,
 
 mousepos: Vec2 = .{},
-windows: std.array_list.Managed(*Window) = .init(allocator),
-notifs: std.array_list.Managed(*Notification) = .init(allocator),
-popups: std.array_list.Managed(*Popup) = .init(allocator),
+windows_buf: [MAX_WINDOWS]*Window = undefined,
+notifs_buf: [MAX_NOTIFICATIONS]*Notification = undefined,
+popups_buf: [MAX_POPUPS]*Popup = undefined,
+windows: std.ArrayList(*Window),
+notifs: std.ArrayList(*Notification),
+popups: std.ArrayList(*Popup),
 
 open_window: Vec2 = .{},
 
@@ -83,7 +90,7 @@ shell: Shell,
 color: Color = .black,
 debug_enabled: bool = false,
 
-pub var global_self: *GSWindowed = undefined;
+pub var instance: GSWindowed = undefined;
 
 fn spawnPopup(event: window_events.EventPopupCreate) !void {
     const popup = try allocator.create(Popup);
@@ -91,26 +98,31 @@ fn spawnPopup(event: window_events.EventPopupCreate) !void {
 
     popup.* = event.popup;
 
-    try global_self.popups.append(popup);
+    instance.popups.appendAssumeCapacity(popup);
 }
 
 fn closePopup(event: window_events.EventPopupClose) !void {
-    const idx = for (global_self.popups.items, 0..) |_, idx| {
-        if (global_self.popups.items[idx].data.contents.ptr == event.popup_conts) {
+    const idx = for (instance.popups.items, 0..) |_, idx| {
+        if (instance.popups.items[idx].data.contents.ptr == event.popup_conts) {
             break idx;
         }
     } else null;
 
     if (idx) |remove_idx| {
-        var tmp_popup = global_self.popups.orderedRemove(remove_idx);
+        var tmp_popup = instance.popups.orderedRemove(remove_idx);
         tmp_popup.data.contents.deinit();
         allocator.destroy(tmp_popup);
     }
 }
 
 fn spawnWindow(event: window_events.EventWindowCreate) !void {
-    const dragging_idx = if (global_self.dragging_window) |dragging| blk: {
-        for (global_self.windows.items, 0..) |window, idx| {
+    if (instance.windows.items.len >= instance.windows.capacity) {
+        log.warn("Failed to spawn window, too many open", .{});
+        return;
+    }
+
+    const dragging_idx = if (instance.dragging_window) |dragging| blk: {
+        for (instance.windows.items, 0..) |window, idx| {
             if (window == dragging) break :blk idx;
         }
         break :blk null;
@@ -118,11 +130,11 @@ fn spawnWindow(event: window_events.EventWindowCreate) !void {
 
     var target = Vec2{ .x = 100, .y = 100 };
 
-    for (global_self.windows.items, 0..) |_, idx| {
-        global_self.windows.items[idx].data.active = false;
+    for (instance.windows.items, 0..) |_, idx| {
+        instance.windows.items[idx].data.active = false;
 
-        if (global_self.windows.items[idx].data.pos.x == 100 or global_self.windows.items[idx].data.pos.y == 100)
-            target = global_self.open_window;
+        if (instance.windows.items[idx].data.pos.x == 100 or instance.windows.items[idx].data.pos.y == 100)
+            target = instance.open_window;
     }
 
     const window = try allocator.create(Window);
@@ -130,7 +142,7 @@ fn spawnWindow(event: window_events.EventWindowCreate) !void {
 
     window.* = event.window;
 
-    try global_self.windows.append(window);
+    instance.windows.appendAssumeCapacity(window);
 
     if (event.center) {
         target.x = (Graphics.getSize().w - event.window.data.pos.w) / 2;
@@ -139,15 +151,15 @@ fn spawnWindow(event: window_events.EventWindowCreate) !void {
 
     window.data.pos.x = target.x;
     window.data.pos.y = target.y;
-    window.data.idx = global_self.windows.items.len;
+    window.data.idx = instance.windows.items.len;
     window.data.active = true;
 
-    global_self.open_window.x = target.x + 25;
-    global_self.open_window.y = target.y + 25;
+    instance.open_window.x = target.x + 25;
+    instance.open_window.y = target.y + 25;
 
-    if (dragging_idx) |idx| global_self.dragging_window = global_self.windows.items[idx];
+    if (dragging_idx) |idx| instance.dragging_window = instance.windows.items[idx];
 
-    const added = &global_self.windows.items[global_self.windows.items.len - 1].data;
+    const added = &instance.windows.items[instance.windows.items.len - 1].data;
 
     try added.refresh();
     try added.contents.moveResize(added.pos);
@@ -163,31 +175,31 @@ pub fn notification(event: system_events.EventNotificationSend) !void {
         .icon = event.icon,
     });
 
-    try global_self.notifs.append(notif);
+    instance.notifs.appendAssumeCapacity(notif);
 }
 
 pub fn debugSet(event: system_events.EventDebugSet) !void {
-    if (!global_self.init) return;
+    if (!instance.init) return;
 
-    global_self.debug_enabled = event.enabled;
+    instance.debug_enabled = event.enabled;
     try Mail.updateDebug();
 }
 
 pub fn settingSet(event: system_events.EventSettingSet) !void {
-    if (!global_self.init) return;
+    if (!instance.init) return;
 
     if (std.mem.eql(u8, event.setting, "wallpaper_color")) {
         if (event.value.len != 6) {
-            global_self.color.r = 0;
-            global_self.color.g = 0;
-            global_self.color.b = 0;
+            instance.color.r = 0;
+            instance.color.g = 0;
+            instance.color.b = 0;
         } else {
-            global_self.color.r = @as(f32, @floatFromInt(std.fmt.parseInt(u8, event.value[0..2], 16) catch 0)) / 255;
-            global_self.color.g = @as(f32, @floatFromInt(std.fmt.parseInt(u8, event.value[2..4], 16) catch 0)) / 255;
-            global_self.color.b = @as(f32, @floatFromInt(std.fmt.parseInt(u8, event.value[4..6], 16) catch 0)) / 255;
+            instance.color.r = @as(f32, @floatFromInt(std.fmt.parseInt(u8, event.value[0..2], 16) catch 0)) / 255;
+            instance.color.g = @as(f32, @floatFromInt(std.fmt.parseInt(u8, event.value[2..4], 16) catch 0)) / 255;
+            instance.color.b = @as(f32, @floatFromInt(std.fmt.parseInt(u8, event.value[4..6], 16) catch 0)) / 255;
         }
 
-        Graphics.setClearColor(global_self.color);
+        Graphics.setClearColor(instance.color);
     } else if (std.mem.eql(u8, event.setting, "wallpaper_path")) {
         const texture = TextureManager.get("wall") orelse return;
         texture.loadFile(event.value) catch return;
@@ -198,8 +210,6 @@ pub fn setup(self: *GSWindowed) !void {
     self.init = true;
 
     Graphics.setClearColor(self.color);
-
-    global_self = self;
 
     Window.Data.WindowContents.scroll_sp[0] = .atlas("ui", .{
         .source = .{ .w = 2.0 / 8.0, .h = 2.0 / 8.0 },
@@ -290,9 +300,9 @@ pub fn deinit(self: *GSWindowed) void {
     events.EventManager.event_debug_set.detach(debugSet);
 
     // deinit lists
-    self.windows.clearAndFree();
-    self.popups.clearAndFree();
-    self.notifs.clearAndFree();
+    self.windows.clearRetainingCapacity();
+    self.popups.clearRetainingCapacity();
+    self.notifs.clearRetainingCapacity();
 }
 
 pub fn refresh(self: *GSWindowed) !void {
@@ -650,7 +660,7 @@ pub fn mousepress(self: *GSWindowed, btn: wio.MouseButton, kind: ClickKind) !voi
                     self.dragging_window = null;
                 }
 
-                try self.windows.append(swap);
+                try self.windows.append(allocator, swap);
             }
         },
         .down => {
@@ -672,7 +682,7 @@ pub fn mousepress(self: *GSWindowed, btn: wio.MouseButton, kind: ClickKind) !voi
                         switch (mode) {
                             .close => {
                                 if (swap.data.contents.props.no_close)
-                                    try self.windows.append(swap)
+                                    try self.windows.append(allocator, swap)
                                 else {
                                     swap.data.deinit();
 
@@ -691,17 +701,17 @@ pub fn mousepress(self: *GSWindowed, btn: wio.MouseButton, kind: ClickKind) !voi
                                 swap.data.full = !swap.data.full;
                                 try swap.data.contents.moveResize(swap.data.pos);
 
-                                try self.windows.append(swap);
+                                try self.windows.append(allocator, swap);
                             },
                             .min => {
                                 if (!swap.data.contents.props.no_min) {
                                     swap.data.min = !swap.data.min;
                                 }
 
-                                try self.windows.append(swap);
+                                try self.windows.append(allocator, swap);
                             },
                             else => {
-                                try self.windows.append(swap);
+                                try self.windows.append(allocator, swap);
                                 self.dragging_window = null;
                                 drag: {
                                     self.dragging_mode = mode;

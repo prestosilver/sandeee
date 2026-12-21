@@ -34,7 +34,7 @@ const SubmitError = std.mem.Allocator.Error || system.files.FileError;
 pub const PopupFolderPick = struct {
     const Self = @This();
 
-    path: std.array_list.Managed(u8) = .init(allocator),
+    path: std.ArrayList(u8) = .empty,
     submit: *const fn (?*files.Folder, *anyopaque) SubmitError!void,
     err: ?[]const u8 = null,
     data: *anyopaque,
@@ -118,14 +118,14 @@ pub const PopupFolderPick = struct {
             allocator.free(err);
         self.err = null;
 
-        try self.path.appendSlice(char_string);
+        try self.path.appendSlice(allocator, char_string);
     }
 
     pub fn deinit(self: *Self) void {
         if (self.err) |err|
             allocator.free(err);
 
-        self.path.deinit();
+        self.path.deinit(allocator);
         allocator.destroy(self);
     }
 };

@@ -5,25 +5,22 @@ const util = @import("../util.zig");
 
 const allocator = util.allocator;
 
-pub fn getContentPath(file: []const u8) !std.array_list.Managed(u8) {
-    var result = std.array_list.Managed(u8).init(allocator);
+pub fn getContentPath(file: []const u8) ![]const u8 {
+    var result: std.ArrayList(u8) = .empty;
+    defer result.deinit(allocator);
 
     if (builtin.target.os.tag == .windows) {
-        try std.array_list.Managed(u8).appendSlice(&result, file);
-        try std.array_list.Managed(u8).appendSlice(&result, "\x00");
+        try result.print(allocator, "{s}\x00", .{file});
 
-        return result;
+        return result.toOwnedSlice(allocator);
     }
 
     const first = try std.process.currentPathAlloc(util.io, allocator);
     defer allocator.free(first);
 
-    try result.appendSlice(first);
+    try result.print(allocator, "{s}/{s}", .{ first, file });
 
-    try std.array_list.Managed(u8).appendSlice(&result, "/");
-    try std.array_list.Managed(u8).appendSlice(&result, file);
-
-    return result;
+    return result.toOwnedSlice(allocator);
 }
 
 const SplitResult = struct {

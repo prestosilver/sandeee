@@ -30,7 +30,7 @@ pub const ObjectRef = enum(usize) {
         return @fromBackingInt(@intCast(value));
     }
 
-    pub fn data(self: ObjectRef) *ObjectData {
+    pub inline fn data(self: ObjectRef) *ObjectData {
         const result = &objects.items[self.id()].data;
 
         if (result.* == .free) {
@@ -70,7 +70,7 @@ pub const ObjectRef = enum(usize) {
     }
 };
 
-var objects = std.array_list.Managed(Object).init(allocator);
+var objects: std.ArrayList(Object) = .empty;
 var free_ref: ?ObjectRef = null;
 var free_lock: std.Io.Mutex = .init;
 
@@ -92,7 +92,7 @@ pub fn new(data: ObjectData) !ObjectRef {
         return result;
     }
 
-    try objects.append(.{
+    try objects.append(allocator, .{
         .marked = true,
         .data = data,
     });
@@ -113,7 +113,7 @@ pub fn clean() !void {
         }
     }
 
-    objects.shrinkAndFree(new_size);
+    objects.shrinkAndFree(allocator, new_size);
 
     var prev_ref = &free_ref;
 
@@ -177,5 +177,5 @@ pub fn deinit() void {
             object.data.string.deinit();
     }
 
-    objects.clearAndFree();
+    objects.clearAndFree(allocator);
 }

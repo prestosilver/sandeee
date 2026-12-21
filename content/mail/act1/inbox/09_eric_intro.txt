@@ -2,7 +2,7 @@ id: 9
 deps: 3
 from: ERIC_L@eee.org
 to: rob_r@eee.org
-sub: EEEEEEEEEEEEEON
+sub: %E%E%E%E%E%E%E%E%E%E%E%E%EON
 view
 
 EON IS OP, YOU SHOULD LEARN IT.

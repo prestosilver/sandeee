@@ -367,6 +367,7 @@ pub const WindowData = struct {
     should_close: bool = false,
 
     contents: WindowContents,
+    node: std.DoublyLinkedList.Node = .{},
 
     pub fn deinit(self: *WindowData) void {
         self.contents.deinit();
@@ -513,7 +514,7 @@ pub const WindowData = struct {
 
         try SpriteBatch.global.addEntry(&.{
             .texture = .none,
-            .verts = try VertArray.init(0),
+            .verts = .empty,
             .shader = shader.*,
             .clear = self.contents.props.clear_color,
         });
@@ -588,7 +589,7 @@ pub const WindowData = struct {
     }
 
     pub fn getVerts(self: *const WindowData, _: Vec3) !VertArray {
-        var result = try VertArray.init(9 * 6 * 4 + 3 * 6);
+        var result: VertArray = try .capacity(9 * 6 * 4 + 3 * 6);
         var sprite: u8 = 0;
         if (self.min) return result;
 

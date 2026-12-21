@@ -1,9 +1,9 @@
 id: 1
-from: EEE
+from: %E%E%E
 to: rob_r@eee.org
 deps: 0
-sub: EEE saw you.
+sub: %E%E%E saw you.
 view
-Would you like to work for EEE, if you would just view this email.
+Would you like to work for %E%E%E, if you would just view this email.
 
-EEE
+%E%E%E

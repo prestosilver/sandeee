@@ -888,7 +888,7 @@ fn runGame() !void {
     };
 
     // windowed state
-    var gs_windowed = WindowedState{
+    WindowedState.instance = WindowedState{
         .shell = .{
             .root = .root,
         },
@@ -913,6 +913,9 @@ fn runGame() !void {
                 .root = .home,
             },
         }),
+        .windows = .initBuffer(&WindowedState.instance.windows_buf),
+        .popups = .initBuffer(&WindowedState.instance.popups_buf),
+        .notifs = .initBuffer(&WindowedState.instance.notifs_buf),
     };
 
     // crashed state
@@ -968,7 +971,7 @@ fn runGame() !void {
     // setup game states
     game_states.set(.disks, states.GameState.init(&gs_disks));
     game_states.set(.loading, states.GameState.init(&gs_loading));
-    game_states.set(.windowed, states.GameState.init(&gs_windowed));
+    game_states.set(.windowed, states.GameState.init(&WindowedState.instance));
     game_states.set(.crash, states.GameState.init(gs_crash));
     game_states.set(.logout, states.GameState.init(&gs_logout));
     game_states.set(.recovery, states.GameState.init(&gsRecovery));
@@ -1050,7 +1053,6 @@ fn runGame() !void {
                 .close => break :main_loop,
                 .visible => hidden = false,
                 .hidden => hidden = true,
-                .touch => |touch| std.log.info("touch {}", .{touch}),
                 else => {},
             }
         }

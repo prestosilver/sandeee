@@ -44,11 +44,11 @@ blip_sound: *Audio.Sound,
 select_sound: *Audio.Sound,
 
 sel: usize = 0,
-disks: std.array_list.Managed([]const u8) = .init(allocator),
+disks: std.ArrayList([]const u8) = .empty,
 status: []const u8 = "",
 sub_sel: ?usize = null,
 confirm_sel: ?bool = null,
-recovery_choices: std.array_list.Managed(RecoveryChoice) = .init(allocator),
+recovery_choices: std.ArrayList(RecoveryChoice) = .empty,
 
 const DISK_LIST = "0123456789ABCDEF";
 const TEXT_COLOR = Color{ .r = 1, .g = 1, .b = 1 };
@@ -78,7 +78,7 @@ pub fn setup(self: *GSRecovery) !void {
 
             const entry = try allocator.dupe(u8, item.name);
 
-            try self.disks.append(entry);
+            try self.disks.append(allocator, entry);
         }
 
         std.sort.insertion([]const u8, self.disks.items, DiskSorter{
@@ -94,7 +94,7 @@ pub fn setup(self: *GSRecovery) !void {
 
         self.disks.items.len = @min(self.disks.items.len, DISK_LIST.len);
 
-        try self.disks.append("X Back");
+        try self.disks.append(allocator, "X Back");
     }
 
     // setup recovery option list
@@ -136,7 +136,7 @@ pub fn setup(self: *GSRecovery) !void {
             }
             defer if (conts) |c| allocator.free(c);
 
-            try self.recovery_choices.append(.{
+            try self.recovery_choices.append(allocator, .{
                 .name = name,
                 .disk = disk,
             });
@@ -151,8 +151,8 @@ pub fn setup(self: *GSRecovery) !void {
             self.recovery_choices.items[idx].name = try allocator.print("{c} {s}", .{ DISK_LIST[idx], copy });
         }
 
-        try self.recovery_choices.append(.{ .name = "D Delete Disk" });
-        try self.recovery_choices.append(.{ .name = "X Back" });
+        try self.recovery_choices.append(allocator, .{ .name = "D Delete Disk" });
+        try self.recovery_choices.append(allocator, .{ .name = "X Back" });
     }
 }
 
@@ -160,13 +160,13 @@ pub fn deinit(self: *GSRecovery) void {
     for (self.disks.items[0 .. self.disks.items.len - 1]) |item| {
         allocator.free(item);
     }
-    self.disks.clearAndFree();
+    self.disks.clearAndFree(allocator);
 
     for (self.recovery_choices.items[0 .. self.recovery_choices.items.len - 2]) |item| {
         allocator.free(item.name);
         allocator.free(item.disk);
     }
-    self.recovery_choices.clearAndFree();
+    self.recovery_choices.clearAndFree(allocator);
 }
 
 const CONFIRM = [_][*:0]const u8{

@@ -48,7 +48,7 @@ pub const BarData = struct {
     btns: i32 = 0,
     shell: Shell,
 
-    pub fn drawName(self: *BarData, logoSprite: *Sprite, window_list: *std.array_list.Managed(*Window)) !void {
+    pub fn drawName(self: *BarData, logoSprite: *Sprite, window_list: *const std.ArrayList(*Window)) !void {
         var pos = Rect{ .x = self.height, .y = self.screendims.h - self.height + 12, .w = self.screendims.w + self.height, .h = self.height };
 
         const font = FontManager.get("main").?;
@@ -155,7 +155,7 @@ pub const BarData = struct {
         return result.toOwnedSlice();
     }
 
-    pub fn doClick(self: *BarData, window_list: *std.array_list.Managed(*Window), pos: Vec2) !bool {
+    pub fn doClick(self: *BarData, window_list: *std.ArrayList(*Window), pos: Vec2) !bool {
         const btn = Rect{ .y = self.screendims.h - self.height, .w = 3 * self.height, .h = self.height };
 
         var added = false;
@@ -186,7 +186,7 @@ pub const BarData = struct {
             if (new_top) |top| {
                 var swap = window_list.orderedRemove(@as(usize, @intCast(top)));
                 try swap.data.contents.focus();
-                try window_list.append(swap);
+                window_list.appendAssumeCapacity(swap);
             }
         }
 
@@ -222,7 +222,7 @@ pub const BarData = struct {
     }
 
     pub fn getVerts(self: *const BarData, _: Vec3) SpriteBatch.Error!VertArray {
-        var result = try VertArray.init(9 * 6 * 2);
+        var result: VertArray = try .capacity(9 * 6 * 2);
         const pos = Rect{ .y = self.screendims.h - self.height, .w = self.screendims.w, .h = self.height };
 
         try result.appendUiQuad(pos, .{

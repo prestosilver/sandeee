@@ -279,6 +279,66 @@ pub fn unescapeEEEch(comptime value: []const u8) [getUnescapedLen(value)]u8 {
     return result;
 }
 
+pub fn unescapeEEEchRT(value: []const u8) ![]const u8 {
+    if (options.is_game) @compileError("UnescapeEEEchRT is very slow and not meant to be used in game");
+
+    var result: std.ArrayList(u8) = try .initCapacity(allocator, value.len);
+    var state: enum { default, escape, long_escape, long_escape_pc } = .default;
+    var long_start: usize = 0;
+    for (value, 0..) |ch, idx| {
+        switch (state) {
+            .default => {
+                if (ch == '%') {
+                    state = .escape;
+                } else {
+                    try result.append(allocator, ch);
+                }
+            },
+            .escape => {
+                switch (ch) {
+                    'E' => {
+                        try result.appendSlice(allocator, E);
+                        state = .default;
+                    },
+                    'B' => {
+                        try result.appendSlice(allocator, BULLET);
+                        state = .default;
+                    },
+                    'P' => {
+                        try result.appendSlice(allocator, "%");
+                        state = .default;
+                    },
+                    '%' => {
+                        state = .long_escape;
+                        long_start = idx + 1;
+                    },
+                    else => @panic(try std.fmt.allocPrint(allocator, "Unknown escape '%{c}' in '{s}'", .{ ch, value })),
+                }
+            },
+            .long_escape => {
+                if (ch == '%') {
+                    state = .long_escape_pc;
+                }
+            },
+
+            .long_escape_pc => {
+                if (ch == '%') {
+                    inline for (@typeInfo(@This()).@"struct".field_names) |field_name| {
+                        if (std.mem.eql(u8, field_name, value[long_start .. idx - 1])) {
+                            try result.append(allocator, @field(@This(), field_name));
+                            break;
+                        }
+                    } else @panic(try std.fmt.allocPrint(allocator, "Unknown escape '%%{s}%%' in '{s}'", .{ value[long_start .. idx - 1], value }));
+
+                    state = .default;
+                } else @panic(try std.fmt.allocPrint(allocator, "Stray % in '{s}'", .{value}));
+            },
+        }
+    }
+
+    return result.toOwnedSlice(allocator);
+}
+
 test "unescape" {
     const in = "Sand%E%E%E";
     try std.testing.expectEqualStrings("Sand" ++ EEE, &unescapeEEEch(in));
@@ -291,7 +351,8 @@ pub fn encode(
 ) ![]const u8 {
     // small optimization, init with input length capacity since this works with no
     // reallocations in most cases
-    var result: std.array_list.Managed(u8) = try .initCapacity(allocator, input.len);
+    var result: std.ArrayList(u8) = try .initCapacity(allocator, input.len);
+    defer result.deinit(allocator);
 
     var idx: usize = 0;
     while (idx < input.len) {
@@ -316,18 +377,18 @@ pub fn encode(
             if (entry_input.len == 0) continue;
 
             if (std.mem.startsWith(u8, input[idx..], entry_input)) {
-                try result.appendSlice(entry_output);
+                try result.appendSlice(allocator, entry_output);
                 idx += entry_input.len;
 
                 break;
             }
         } else {
-            try result.append(input[idx]);
+            try result.append(allocator, input[idx]);
             idx += 1;
         }
     }
 
-    return result.toOwnedSlice();
+    return result.toOwnedSlice(allocator);
 }
 
 pub const ASM_HEADER = "EEEp";

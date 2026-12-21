@@ -18,7 +18,7 @@ pub const SpriteData = struct {
     color: Color = .white,
 
     pub fn getVerts(self: *const SpriteData, pos: Vec3) !VertArray {
-        var result = try VertArray.init(6);
+        var result: VertArray = try .capacity(6);
 
         try result.appendQuad(.{
             .x = pos.x,

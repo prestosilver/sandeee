@@ -46,13 +46,13 @@ pub fn edit(self: *Shell, params: *Shell.Params) !Shell.Result {
 
             if (ed_self.buffer == null)
                 ed_self.buffer = try .initCapacity(allocator, lines);
-            try ed_self.buffer.?.resize(lines);
+            try ed_self.buffer.?.resize(allocator, lines);
 
             var iter = std.mem.splitScalar(u8, file_conts, '\n');
             var idx: usize = 0;
             while (iter.next()) |line| : (idx += 1) {
                 ed_self.buffer.?.items[idx] = .{
-                    .text = .fromOwnedSlice(allocator, try allocator.dupe(u8, line)),
+                    .text = .fromOwnedSlice(try allocator.dupe(u8, line)),
                     .render = null,
                 };
             }

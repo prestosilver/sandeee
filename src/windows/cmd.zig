@@ -37,12 +37,12 @@ const MAX_SIZE = 100000;
 pub const CMDData = struct {
     const Self = @This();
 
-    bt: std.array_list.Managed(u8),
+    bt: std.ArrayList(u8) = .empty,
     input_buffer: [256]u8 = undefined,
     input_len: u8 = 0,
     input_idx: u8 = 0,
 
-    history: std.array_list.Managed([]const u8),
+    history: std.ArrayList([]const u8),
     history_idx: usize = 0,
     shell: Shell,
     bot: bool = false,
@@ -128,7 +128,7 @@ pub const CMDData = struct {
             if (result) |result_data| {
                 defer result_data.deinit();
 
-                try self.bt.appendSlice(result_data.data);
+                try self.bt.appendSlice(allocator, result_data.data);
                 try self.processBT();
 
                 idx += 1;
@@ -217,21 +217,20 @@ pub const CMDData = struct {
                 }
 
                 if (self.input_len != 0 and (self.history.items.len == 0 or !std.mem.eql(u8, self.history.getLast(), self.input_buffer[0..self.input_len])))
-                    try self.history.append(try allocator.dupe(u8, self.input_buffer[0..self.input_len]));
+                    try self.history.append(allocator, try allocator.dupe(u8, self.input_buffer[0..self.input_len]));
 
                 const shell_prompt = try self.shell.getPrompt();
                 defer allocator.free(shell_prompt);
 
-                const prompt = try std.mem.concat(allocator, u8, &.{ "\n", shell_prompt, self.input_buffer[0..self.input_len], "\n" });
-                defer allocator.free(prompt);
-
-                try self.bt.appendSlice(prompt);
+                try self.bt.print(allocator, "\n{s}{s}\n", .{
+                    shell_prompt,
+                    self.input_buffer[0..self.input_len],
+                });
 
                 const al = self.shell.run(self.input_buffer[0..self.input_len]) catch |err| {
                     const msg = @errorName(err);
 
-                    try self.bt.appendSlice("Error: ");
-                    try self.bt.appendSlice(msg);
+                    try self.bt.print(allocator, "Error: {s}", .{msg});
 
                     self.input_len = 0;
                     self.input_idx = 0;
@@ -248,9 +247,9 @@ pub const CMDData = struct {
                     _ = self.bt.pop();
 
                 if (al.clear) {
-                    self.bt.clearAndFree();
+                    self.bt.clearAndFree(allocator);
                 } else {
-                    try self.bt.appendSlice(al.data);
+                    try self.bt.appendSlice(allocator, al.data);
                 }
 
                 self.input_len = 0;
@@ -309,7 +308,7 @@ pub const CMDData = struct {
 
     pub fn deinit(self: *Self) void {
         // free backtrace
-        self.bt.deinit();
+        self.bt.deinit(allocator);
 
         // free vm
         self.shell.deinit();
@@ -318,7 +317,7 @@ pub const CMDData = struct {
         for (self.history.items) |item| {
             allocator.free(item);
         }
-        self.history.deinit();
+        self.history.deinit(allocator);
 
         // free self
         allocator.destroy(self);
@@ -329,10 +328,7 @@ pub fn init() !Window.Data.WindowContents {
     const self = try allocator.create(CMDData);
 
     self.* = .{
-        .bt = .fromOwnedSlice(
-            allocator,
-            try allocator.dupe(u8, "Welcome to Sh" ++ strings.EEE ++ "l\nUse help to list possible commands\n"),
-        ),
+        .bt = .fromOwnedSlice(try allocator.dupe(u8, "Welcome to Sh" ++ strings.EEE ++ "l\nUse help to list possible commands\n")),
         .history = try .initCapacity(allocator, 32),
         .shell = .{
             .root = .home,

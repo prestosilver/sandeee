@@ -5,7 +5,7 @@ to: rob_r@eee.org
 sub: Your first shell script.
 shell: new helloWorld.esh
 Hello,
-I heard you don't know how to write ShEEEl programs, so your first challenge is to write a simple Hello World program.
+I heard you don't know how to write Sh%E%E%El programs, so your first challenge is to write a simple Hello World program.
 
 To get started open cmd and run "new helloWorld.esh".
 

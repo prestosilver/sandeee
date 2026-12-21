@@ -1,7 +1,7 @@
 id: 0
-from: EEE
+from: %E%E%E
 to: joe_m@eee.org
-sub: EEE sees you.
+sub: %E%E%E sees you.
 contains: I know the truth.
 Dsen teh lfei dna we liwl cperdoe.
 Dsen teh lfei dna we liwl cperdoe.

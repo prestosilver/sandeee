@@ -70,6 +70,9 @@ const EmailData = struct {
 
     login: ?[]const u8 = null,
 
+    emails: std.ArrayList(ui.List.Entry) = .empty,
+    boxes: std.ArrayList(ui.List.Entry) = .empty,
+
     pub fn draw(self: *Self, bnds: *Rect, props: *Window.Data.WindowContents.WindowProps) !void {
         self.bnds = bnds.*;
 
@@ -458,6 +461,26 @@ const EmailData = struct {
         }
     }
 
+    pub fn updateList(self: *Self) !void {
+        self.emails.clearRetainingCapacity();
+
+        for (Mail.getEmails()) |*email| {
+            if (!Mail.getEmailVisible(email, self.login.?)) continue;
+
+            try self.emails.append(allocator, .{ .name = email.subject });
+        }
+
+        self.ui_data.getChild("$/list/emails/email_list").items = self.emails.items;
+
+        self.boxes.clearRetainingCapacity();
+
+        for (Mail.getBoxes()) |box| {
+            try self.boxes.append(allocator, .{ .name = box });
+        }
+
+        self.ui_data.getChild("$/list/boxes/list/box_list").items = self.boxes.items;
+    }
+
     pub fn onLogin(self: *Self) void {
         const username_box: *ui.Input = self.ui_data.getChild("$/login/username");
         const password_box: *ui.Input = self.ui_data.getChild("$/login/password");
@@ -474,6 +497,8 @@ const EmailData = struct {
 
                     log.debug("Logged into email as `{s}`", .{login.user});
 
+                    self.updateList() catch unreachable; // out of memory
+
                     // show email list
                     self.ui_data.getElem("$/login").setVisible(false);
                     self.ui_data.getElem("$/list").setVisible(true);
@@ -484,7 +509,7 @@ const EmailData = struct {
                 break;
             }
         } else {
-            std.log.info("Email does not exist: `{s}`", .{username});
+            log.info("Email does not exist: `{s}`", .{username});
 
             error_message.setText("Account doesnt exist");
         }

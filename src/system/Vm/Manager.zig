@@ -35,13 +35,13 @@ var results: std.AutoHashMap(Handle, VMResult) = .init(allocator);
 var vm_index: Handle = @fromBackingInt(@intCast(0));
 
 pub const VMResult = struct {
-    data: ?std.array_list.Managed(u8) = null,
+    data: ?std.ArrayList(u8) = null,
     done: bool = false,
     failed: bool = false,
 
     pub fn initData(alloc: std.mem.Allocator, input_data: []const u8, failed: bool) !VMResult {
-        var data: std.array_list.Managed(u8) = .init(alloc);
-        try data.appendSlice(input_data);
+        var data: std.ArrayList(u8) = .empty;
+        try data.appendSlice(alloc, input_data);
 
         return .{
             .data = data,
@@ -56,9 +56,9 @@ pub const VMResult = struct {
             "";
     }
 
-    pub fn deinit(self: VMResult) void {
-        if (self.data) |data|
-            data.deinit();
+    pub fn deinit(self: *VMResult) void {
+        if (self.data) |*data|
+            data.deinit(allocator);
     }
 
     pub fn appendSlice(self: *VMResult, slice: []const u8) !void {
@@ -72,9 +72,9 @@ pub const VMResult = struct {
         if (other.data == null) return;
 
         if (self.data == null)
-            self.data = .init(allocator);
+            self.data = .empty;
 
-        try self.data.?.appendSlice(other.data.?.items);
+        try self.data.?.appendSlice(allocator, other.data.?.items);
     }
 };
 
@@ -197,22 +197,19 @@ pub fn updateVmThread(vm_instance: *Vm, frame_end: std.Io.Timestamp) !void {
         vm_instance.stopped = true;
         vm_instance.errored = true;
 
-        const error_string = try allocator.print("Error: {s}\n", .{@errorName(err)});
-        defer allocator.free(error_string);
-
-        try vm_instance.out.appendSlice(error_string);
-
         const message_string = try vm_instance.getOp();
         defer allocator.free(message_string);
 
-        try vm_instance.out.appendSlice(message_string);
+        try vm_instance.out.print(allocator,
+            \\Error: {s}
+            \\{s}
+        , .{ @errorName(err), message_string });
     };
 }
 
 pub fn appendInputSlice(handle: Handle, data: []const u8) !void {
-    if (vms.getPtr(handle)) |vm_instance| {
-        try vm_instance.input.appendSlice(data);
-    }
+    if (vms.getPtr(handle)) |vm_instance|
+        try vm_instance.input.appendSlice(allocator, data);
 }
 
 pub fn getOutput(handle: Handle) !VMResult {
@@ -275,12 +272,12 @@ pub fn update() !void {
         }
 
         var result: VMResult = .{
-            .data = .fromOwnedSlice(allocator, try allocator.dupe(u8, vm_instance.out.items)),
+            .data = .fromOwnedSlice(try allocator.dupe(u8, vm_instance.out.items)),
             .failed = false,
             .done = false,
         };
 
-        vm_instance.out.clearAndFree();
+        vm_instance.out.clearAndFree(allocator);
 
         try threads.append(allocator, try std.Thread.spawn(.{}, updateVmThread, .{ vm_instance, frame_end }));
 

@@ -118,8 +118,9 @@ pub fn main(init: std.process.Init) !void {
             var overlay_disk = try files.Folder.loadDisk(recovery);
             defer overlay_disk.deinit();
 
-            var folder_list = std.array_list.Managed(*const files.Folder).init(init.gpa);
-            defer folder_list.deinit();
+            var folder_list: std.ArrayList(*const files.Folder) = .empty;
+            defer folder_list.deinit(util.allocator);
+
             try overlay_disk.getFoldersRec(&folder_list, false);
 
             for (folder_list.items) |folder| {
@@ -129,10 +130,10 @@ pub fn main(init: std.process.Init) !void {
                 };
             }
 
-            var file_list = std.array_list.Managed(*files.File).init(init.gpa);
-            defer file_list.deinit();
-            try overlay_disk.getFilesRec(&file_list, false);
+            var file_list: std.ArrayList(*files.File) = .empty;
+            defer file_list.deinit(util.allocator);
 
+            try overlay_disk.getFilesRec(&file_list, false);
             for (file_list.items) |file| {
                 if (file.data != .disk) continue;
 
@@ -150,6 +151,6 @@ pub fn main(init: std.process.Init) !void {
 
     try std.Io.Dir.cwd().writeFile(init.io, .{
         .sub_path = output_file,
-        .data = (try files.toStr()).items,
+        .data = try files.toStr(),
     });
 }

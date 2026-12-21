@@ -19,7 +19,7 @@ const strings = sandeee_data.strings;
 
 const Config = @This();
 
-pub var settings: std.StringHashMap([]u8) = .init(allocator);
+var settings: std.StringHashMap([]u8) = .init(allocator);
 
 pub fn init() void {
     settings.clearAndFree();
@@ -72,14 +72,14 @@ pub fn save() !void {
     if (builtin.is_test) return;
 
     var iter = settings.keyIterator();
-    var out: std.array_list.Managed(u8) = .init(allocator);
-    defer out.deinit();
+    var out: std.ArrayList(u8) = .empty;
+    defer out.deinit(allocator);
 
     while (iter.next()) |entry| {
-        try out.appendSlice(entry.*);
-        try out.appendSlice(" = \"");
-        try out.appendSlice(settings.get(entry.*) orelse "");
-        try out.appendSlice("\"\n");
+        try out.print(allocator,
+            \\{s} = "{s}"
+            \\
+        , .{ entry.*, settings.get(entry.*) orelse "" });
     }
 
     const root = try files.FolderLink.resolve(.root);

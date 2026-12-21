@@ -38,7 +38,7 @@ pub const PopupTextPick = struct {
 
     err: ?[]const u8 = null,
 
-    text: std.array_list.Managed(u8) = .init(allocator),
+    text: std.ArrayList(u8) = .empty,
     prompt: []const u8,
     data: *anyopaque,
 
@@ -100,7 +100,7 @@ pub const PopupTextPick = struct {
         }
 
         if (keycode == .enter) {
-            const text = try self.text.toOwnedSlice();
+            const text = try self.text.toOwnedSlice(allocator);
             defer allocator.free(text);
 
             self.submit(text, self.data) catch |err| {
@@ -123,13 +123,13 @@ pub const PopupTextPick = struct {
             allocator.free(err);
         self.err = null;
 
-        try self.text.appendSlice(char_string);
+        try self.text.appendSlice(allocator, char_string);
     }
 
     pub fn deinit(self: *Self) void {
         if (self.err) |err|
             allocator.free(err);
-        self.text.deinit();
+        self.text.deinit(allocator);
         allocator.free(self.prompt);
 
         allocator.destroy(self);

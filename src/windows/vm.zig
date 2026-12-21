@@ -60,7 +60,7 @@ pub const VMData = struct {
     time: f32 = 0,
     fps: f32 = 0,
     debug: bool = false,
-    input: std.array_list.Managed(wio.Key) = .init(allocator),
+    input: std.ArrayList(wio.Key) = .empty,
     mousebtn: ?wio.MouseButton = null,
     mousepos: Vec2 = .{},
 
@@ -164,7 +164,7 @@ pub const VMData = struct {
     pub fn clear(self: *VMData) !void {
         try self.spritebatch.addEntry(&.{
             .texture = .none,
-            .verts = .none,
+            .verts = .empty,
             .shader = self.shader.*,
             .clear = std.mem.zeroes(Color),
         });
@@ -283,7 +283,7 @@ pub const VMData = struct {
             return;
         }
 
-        try self.input.append(keycode);
+        try self.input.append(allocator, keycode);
 
         if (keycode == .f10) {
             self.debug = !self.debug;
@@ -306,7 +306,7 @@ pub const VMData = struct {
     pub fn deinit(self: *Self) void {
         VMData.used_ids[self.id] = null;
 
-        self.input.deinit();
+        self.input.deinit(allocator);
         self.spritebatch.deinit();
         self.texture.deinit();
 

@@ -1,8 +1,8 @@
 id: 0
 from: admin@eEe.org
 to: rob_r@eee.org
-sub: EEE sees all
+sub: %E%E%E sees all
 Hello,
 I see you.
 
-EEE
+%E%E%E

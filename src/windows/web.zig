@@ -274,8 +274,9 @@ pub const WebData = struct {
     shader: *Shader,
     conts_lock: std.Io.Mutex = .init,
     conts_value: ?[]const u8,
-    links: std.array_list.Managed(WebLink),
-    hist: std.array_list.Managed(Url),
+
+    links: std.ArrayList(WebLink) = .empty,
+    hist: std.ArrayList(Url) = .empty,
 
     scroll_top: bool = false,
     scroll_link: bool = false,
@@ -303,7 +304,7 @@ pub const WebData = struct {
             allocator.free(link.url);
         }
 
-        self.links.clearAndFree();
+        self.links.clearAndFree(allocator);
         self.add_links = true;
     }
 
@@ -653,7 +654,7 @@ pub const WebData = struct {
 
         const adds = try allocator.create(popups.textpick.PopupTextPick);
         adds.* = .{
-            .text = .fromOwnedSlice(allocator, try std.mem.concat(allocator, u8, &.{ home.name, name })),
+            .text = .fromOwnedSlice(try std.mem.concat(allocator, u8, &.{ home.name, name })),
             .data = @as(*anyopaque, @ptrCast(output)),
             .submit = &submit,
             .prompt = try allocator.dupe(u8, "Pick a path to save the file"),
@@ -850,7 +851,7 @@ pub const WebData = struct {
                                     .url = url,
                                     .pos = .{ .x = pos.x, .y = 2 + pos.y + props.scroll.?.value, .w = size.w + 4, .h = size.h + 2 },
                                 };
-                                try self.links.append(link);
+                                try self.links.append(allocator, link);
                             },
                             .center => {
                                 const x = (web_width - size.w) / 2;
@@ -859,7 +860,7 @@ pub const WebData = struct {
                                     .url = url,
                                     .pos = .{ .x = x, .y = 2 + pos.y + props.scroll.?.value, .w = size.w + 4, .h = size.h + 2 },
                                 };
-                                try self.links.append(link);
+                                try self.links.append(allocator, link);
                             },
                             .right => {
                                 const x = (web_width - size.w) - 7;
@@ -868,7 +869,7 @@ pub const WebData = struct {
                                     .url = url,
                                     .pos = .{ .x = x, .y = 2 + pos.y + props.scroll.?.value, .w = size.w + 4, .h = size.h + 2 },
                                 };
-                                try self.links.append(link);
+                                try self.links.append(allocator, link);
                             },
                         }
                     }
@@ -1013,7 +1014,7 @@ pub const WebData = struct {
 
         if (self.highlight_idx == 0) return;
 
-        try self.hist.append(self.path);
+        try self.hist.append(allocator, self.path);
 
         const targ = self.links.items[self.highlight_idx - 1].url;
 
@@ -1138,13 +1139,13 @@ pub const WebData = struct {
                 allocator.free(link.url);
             }
 
-            self.links.deinit();
+            self.links.deinit(allocator);
         }
 
         for (self.hist.items) |h|
             h.deinit();
 
-        self.hist.deinit();
+        self.hist.deinit(allocator);
 
         // self
         allocator.destroy(self);
@@ -1197,8 +1198,6 @@ pub fn renderFrame(path: []const u8, shader: *Shader) ![640 * 480]u32 {
         },
         .conts_value = null,
         .shader = shader,
-        .links = .init(allocator),
-        .hist = .init(allocator),
         .web_idx = web_idx,
         .styles = .init(allocator),
         .hide_urlbar = true,
@@ -1248,7 +1247,7 @@ pub fn renderFrame(path: []const u8, shader: *Shader) ![640 * 480]u32 {
         SpriteBatch.global.addEntry(&.{
             .shader = shader.*,
             .texture = .none,
-            .verts = try .init(0),
+            .verts = .empty,
             .clear = props.clear_color,
         }) catch |err| {
             log.err("Failed to blit frame {s}", .{@errorName(err)});
@@ -1324,8 +1323,6 @@ pub fn init() !Window.Data.WindowContents {
             try Url.parse("@sandeee.prestosilver.info:/index.edf"),
         .conts_value = null,
         .shader = ShaderManager.get("base").?,
-        .links = .init(allocator),
-        .hist = .init(allocator),
         .web_idx = web_idx,
         .styles = .init(allocator),
     };

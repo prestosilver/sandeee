@@ -1,10 +1,6 @@
 .{
     .kind = "Panel",
 
-    .direction = .column,
-    .content_align = .center,
-    .justify = .center,
-
     .children = .{
         .login = .{
             .kind = "Panel",
@@ -67,10 +63,45 @@
             .visible = false,
 
             .direction = .row,
-            .content_align = .center,
-            .justify = .center,
+            .desired_size = .{ .w = .fill, .h = .fill },
 
-            .children = .{},
+            .color = .white,
+
+            .children = .{
+                .boxes = .{
+                    .kind = "Scroll",
+                    .vbar_always = true,
+
+                    .desired_size = .{ .x = 200, .y = .fill },
+
+                    .children = .{
+                        .list = .{
+                            .kind = "Panel",
+                            .color = 0.5,
+                            .desired_size = .{ .x = 200, .y = .fill },
+
+                            .children = .{
+                                .box_list = .{
+                                    .kind = "List",
+
+                                    .desired_size = .{ .x = 200, .y = .fill },
+                                },
+                            },
+                        },
+                    },
+                },
+                .emails = .{
+                    .kind = "Scroll",
+                    .vbar_always = true,
+                    .desired_size = .{ .x = .fill },
+
+                    .children = .{
+                        .email_list = .{
+                            .kind = "List",
+                        },
+                    },
+                },
+            },
         },
     },
 }

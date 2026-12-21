@@ -177,7 +177,7 @@ pub const DeskData = struct {
     };
 
     pub fn getVerts(self: *const DeskData, _: Vec3) SpriteBatch.Error!VertArray {
-        var result = try VertArray.init(0);
+        var result: VertArray = .empty;
 
         var position = Vec2{};
         var idx: usize = 0;

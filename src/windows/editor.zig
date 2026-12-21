@@ -54,7 +54,7 @@ pub const EditorData = struct {
     const Self = @This();
 
     pub const Row = struct {
-        text: std.array_list.Managed(u8),
+        text: std.ArrayList(u8),
         render: ?[]const u8 = null,
         err: ?[]const u8 = null,
 
@@ -70,13 +70,13 @@ pub const EditorData = struct {
             }
         }
 
-        pub fn deinit(self: Row) void {
+        pub fn deinit(self: *Row) void {
             if (self.render) |r|
                 allocator.free(r);
             if (self.err) |e|
                 allocator.free(e);
 
-            self.text.deinit();
+            self.text.deinit(allocator);
         }
 
         pub fn getRenderLine(self: *const Row) ![]const u8 {
@@ -106,7 +106,7 @@ pub const EditorData = struct {
         }
     };
 
-    buffer: ?std.array_list.Managed(Row) = null,
+    buffer: ?std.ArrayList(Row) = null,
     menubar: Sprite,
     num_left: Sprite,
     num_right: Sprite,
@@ -126,15 +126,15 @@ pub const EditorData = struct {
     bnds: Rect = .{ .w = 0, .h = 0 },
 
     pub fn hlLine(row: *Row) !void {
-        var line: std.array_list.Managed(u8) = try row.text.clone();
-        defer line.deinit();
-        var line_b: std.array_list.Managed(u8) = .init(allocator);
-        defer line_b.deinit();
+        var line: std.ArrayList(u8) = try row.text.clone(allocator);
+        defer line.deinit(allocator);
+        var line_b: std.ArrayList(u8) = .empty;
+        defer line_b.deinit(allocator);
 
         var err: ?[]u8 = null;
 
         if (line.items.len == 0) {
-            row.render = try line.toOwnedSlice();
+            row.render = try line.toOwnedSlice(allocator);
 
             return;
         }
@@ -151,9 +151,9 @@ pub const EditorData = struct {
             const replacement = strings.COLOR_BLUE ++ keyword ++ strings.COLOR_BLACK;
 
             const replacement_size = std.mem.replacementSize(u8, line.items[0..comment_start], keyword, replacement);
-            try line_b.resize(replacement_size);
+            try line_b.resize(allocator, replacement_size);
             _ = std.mem.replace(u8, line.items[0..comment_start], keyword, replacement, line_b.items);
-            try line_b.appendSlice(line.items[comment_start..]);
+            try line_b.appendSlice(allocator, line.items[comment_start..]);
 
             {
                 const tmp = line;
@@ -166,13 +166,13 @@ pub const EditorData = struct {
 
         inline for (HL_KEYWORD2) |keyword| {
             if (std.mem.startsWith(u8, line.items, keyword)) {
-                try line.insertSlice(keyword.len, strings.COLOR_BLACK);
-                try line.insertSlice(0, strings.COLOR_DARK_CYAN);
+                try line.insertSlice(allocator, keyword.len, strings.COLOR_BLACK);
+                try line.insertSlice(allocator, 0, strings.COLOR_DARK_CYAN);
             }
         }
 
         if (std.mem.indexOf(u8, line.items, COMMENT_START)) |idx|
-            try line.insertSlice(idx, strings.COLOR_GRAY);
+            try line.insertSlice(allocator, idx, strings.COLOR_GRAY);
 
         {
             var in_string = false;
@@ -183,18 +183,19 @@ pub const EditorData = struct {
 
                 if (ch == STRING_START and !in_string) {
                     in_string = !in_string;
-                    try line_b.appendSlice(strings.COLOR_DARK_GREEN);
-                    try line_b.append(ch);
+                    try line_b.print(allocator, "{s}{c}", .{ strings.COLOR_DARK_GREEN, ch });
+
                     continue;
                 }
-                try line_b.append(ch);
+
+                try line_b.append(allocator, ch);
 
                 if (ch == STRING_START and in_string) {
                     if (idx < 2 or prev == ESCAPE_CHAR)
                         continue;
 
                     in_string = !in_string;
-                    try line_b.appendSlice(strings.COLOR_BLACK);
+                    try line_b.appendSlice(allocator, strings.COLOR_BLACK);
                 }
             }
 
@@ -210,7 +211,7 @@ pub const EditorData = struct {
                 err = try allocator.dupe(u8, "missing \"");
         }
 
-        row.render = try line.toOwnedSlice();
+        row.render = try line.toOwnedSlice(allocator);
         row.err = err;
     }
 
@@ -439,7 +440,7 @@ pub const EditorData = struct {
 
                         const adds = try allocator.create(popups.filepick.PopupFilePick);
                         adds.* = .{
-                            .path = .fromOwnedSlice(allocator, try allocator.dupe(u8, home.name)),
+                            .path = .fromOwnedSlice(try allocator.dupe(u8, home.name)),
                             .data = self,
                             .submit = &submitOpen,
                         };
@@ -517,11 +518,11 @@ pub const EditorData = struct {
                     buffer.items[start.y].text.items[0..start.x],
                     buffer.items[end.y].text.items[end.x..],
                 });
-                for (buffer.items[start.y .. end.y + 1]) |line|
+                for (buffer.items[start.y .. end.y + 1]) |*line|
                     line.deinit();
 
                 buffer.replaceRangeAssumeCapacity(start.y, end.y - start.y + 1, &.{.{
-                    .text = .fromOwnedSlice(allocator, new_text),
+                    .text = .fromOwnedSlice(new_text),
                 }});
             }
 
@@ -533,8 +534,8 @@ pub const EditorData = struct {
     }
 
     pub fn getSel(self: *Self) ![]const u8 {
-        var result: std.array_list.Managed(u8) = .init(allocator);
-        defer result.deinit();
+        var result: std.ArrayList(u8) = .empty;
+        defer result.deinit(allocator);
 
         if (self.buffer) |buffer| sel_block: {
             var start = self.abs_cursor_pos;
@@ -550,24 +551,24 @@ pub const EditorData = struct {
                 end = start;
                 start = temp;
             } else if (start.y == end.y) {
-                try result.appendSlice(buffer.items[start.y].text.items[@min(start.x, end.x)..@max(start.x, end.x)]);
+                try result.appendSlice(allocator, buffer.items[start.y].text.items[@min(start.x, end.x)..@max(start.x, end.x)]);
                 break :sel_block;
             }
 
             for (start.y..end.y) |line_idx| {
                 const line = buffer.items[line_idx];
                 if (line_idx == start.y)
-                    try result.appendSlice(line.text.items[start.x..])
+                    try result.appendSlice(allocator, line.text.items[start.x..])
                 else
-                    try result.appendSlice(line.text.items);
+                    try result.appendSlice(allocator, line.text.items);
 
-                try result.append('\n');
+                try result.append(allocator, '\n');
             }
 
-            try result.appendSlice(buffer.items[end.y].text.items[0..end.x]);
+            try result.appendSlice(allocator, buffer.items[end.y].text.items[0..end.x]);
         }
 
-        return try result.toOwnedSlice();
+        return try result.toOwnedSlice(allocator);
     }
 
     const SaveError = system.files.FileError;
@@ -575,13 +576,11 @@ pub const EditorData = struct {
     pub fn save(self: *Self) SaveError!void {
         if (self.buffer) |buffer| {
             if (self.file) |file| {
-                var buff = std.array_list.Managed(u8).init(allocator);
-                defer buff.deinit();
+                var buff: std.ArrayList(u8) = .empty;
+                defer buff.deinit(allocator);
 
-                for (buffer.items) |line| {
-                    try buff.appendSlice(line.text.items);
-                    try buff.append('\n');
-                }
+                for (buffer.items) |line|
+                    try buff.print(allocator, "{s}\n", .{line.text.items});
 
                 _ = buff.pop();
 
@@ -592,7 +591,7 @@ pub const EditorData = struct {
 
                 const adds = try allocator.create(popups.textpick.PopupTextPick);
                 adds.* = .{
-                    .text = .fromOwnedSlice(allocator, try allocator.dupe(u8, home.name)),
+                    .text = .fromOwnedSlice(try allocator.dupe(u8, home.name)),
                     .submit = &submitSave,
                     .prompt = try allocator.dupe(u8, "Enter the file path"),
                     .data = self,
@@ -633,13 +632,13 @@ pub const EditorData = struct {
 
             if (self.buffer == null)
                 self.buffer = try .initCapacity(allocator, lines);
-            try self.buffer.?.resize(lines);
+            try self.buffer.?.resize(allocator, lines);
 
             var iter = std.mem.splitScalar(u8, file_conts, '\n');
             var idx: usize = 0;
             while (iter.next()) |line| {
                 self.buffer.?.items[idx] = .{
-                    .text = .fromOwnedSlice(allocator, try allocator.dupe(u8, line)),
+                    .text = .fromOwnedSlice(try allocator.dupe(u8, line)),
                     .render = null,
                 };
 
@@ -665,10 +664,10 @@ pub const EditorData = struct {
 
     pub fn clearBuffer(self: *Self) void {
         if (self.buffer) |buffer| {
-            for (buffer.items) |line|
+            for (buffer.items) |*line|
                 line.deinit();
 
-            buffer.deinit();
+            self.buffer.?.deinit(allocator);
 
             self.buffer = null;
         }
@@ -678,10 +677,10 @@ pub const EditorData = struct {
         if (self.modified) return;
 
         self.clearBuffer();
-        self.buffer = .init(allocator);
+        self.buffer = .empty;
 
-        try self.buffer.?.append(.{
-            .text = .init(allocator),
+        try self.buffer.?.append(allocator, .{
+            .text = .empty,
         });
 
         self.file = null;
@@ -717,7 +716,7 @@ pub const EditorData = struct {
 
             const line = &buffer.items[cursor_pos.y];
 
-            try line.text.insertSlice(cursor_pos.x, char_string);
+            try line.text.insertSlice(allocator, cursor_pos.x, char_string);
             line.clearRender();
 
             cursor_pos.x += 1;
@@ -791,9 +790,8 @@ pub const EditorData = struct {
                         cursor_end = temp;
                     }
 
-                    try buffer.insert(cursor_pos.y + 1, .{
+                    try buffer.insert(allocator, cursor_pos.y + 1, .{
                         .text = .fromOwnedSlice(
-                            allocator,
                             try allocator.dupe(u8, buffer.items[cursor_pos.y].text.items[cursor_pos.x..]),
                         ),
                     });
@@ -834,7 +832,7 @@ pub const EditorData = struct {
 
                         self.modified = true;
                     } else if (cursor_pos.y < buffer.items.len - 1) {
-                        try buffer.items[cursor_pos.y].text.appendSlice(buffer.items[cursor_pos.y + 1].text.items);
+                        try buffer.items[cursor_pos.y].text.appendSlice(allocator, buffer.items[cursor_pos.y + 1].text.items);
                         buffer.items[cursor_pos.y].clearRender();
 
                         var old_line = buffer.orderedRemove(cursor_pos.y + 1);
@@ -873,10 +871,10 @@ pub const EditorData = struct {
                         self.abs_cursor_pos.y -= 1;
                         self.abs_cursor_end.y -= 1;
 
-                        try buffer.items[cursor_pos.y - 1].text.appendSlice(buffer.items[cursor_pos.y].text.items);
+                        try buffer.items[cursor_pos.y - 1].text.appendSlice(allocator, buffer.items[cursor_pos.y].text.items);
                         buffer.items[cursor_pos.y - 1].clearRender();
 
-                        const old_line = buffer.orderedRemove(cursor_pos.y);
+                        var old_line = buffer.orderedRemove(cursor_pos.y);
                         old_line.deinit();
                     }
                 }

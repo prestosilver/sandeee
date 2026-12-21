@@ -103,12 +103,12 @@ errored: bool = false,
 yield: bool = false,
 yield_timer: std.Io.Duration = .zero,
 misc_data: std.StringHashMap([]const u8),
-input: std.array_list.Managed(u8),
 last_exec: usize = 0,
 
-streams: std.array_list.Managed(?*Stream),
+input: std.ArrayList(u8) = .empty,
+streams: std.ArrayList(?*Stream) = .empty,
+out: std.ArrayList(u8) = .empty,
 
-out: std.array_list.Managed(u8),
 args: [][]const u8,
 root: files.FolderLink,
 heap: []?Pool.ObjectRef,
@@ -122,11 +122,8 @@ rnd: std.Random.DefaultPrng,
 pub fn init(alloc: std.mem.Allocator, root: files.FolderLink, args: [][]const u8, comptime checker: bool) Vm {
     return .{
         .allocator = alloc,
-        .streams = .init(alloc),
         .functions = .init(alloc),
         .misc_data = .init(alloc),
-        .out = .init(alloc),
-        .input = .init(alloc),
         .heap = &.{},
         .args = args,
         .root = root,
@@ -245,8 +242,8 @@ pub fn deinit(self: *Vm) void {
     self.allocator.free(self.heap);
     self.functions.deinit();
     self.misc_data.deinit();
-    self.streams.deinit();
-    self.out.deinit();
+    self.streams.deinit(self.allocator);
+    self.out.deinit(self.allocator);
 }
 
 pub fn runOp(self: *Vm, op: Operation) VmError!void {
@@ -402,7 +399,7 @@ pub fn runOp(self: *Vm, op: Operation) VmError!void {
                                 128 => {
                                     if (builtin.is_test)
                                         return error.InvalidSys
-                                    else if (!Windowed.global_self.debug_enabled)
+                                    else if (!Windowed.instance.debug_enabled)
                                         return error.InvalidSys
                                     else
                                         @panic("Vm Crash Called");
@@ -424,7 +421,7 @@ pub fn runOp(self: *Vm, op: Operation) VmError!void {
                                     defer self.allocator.free(input);
 
                                     if (std.mem.eql(u8, input, "Hi")) {
-                                        try self.out.appendSlice("Hello World!\n");
+                                        try self.out.appendSlice(self.allocator, "Hello World!\n");
 
                                         return;
                                     }
@@ -433,7 +430,7 @@ pub fn runOp(self: *Vm, op: Operation) VmError!void {
                                     defer self.allocator.free(dbg_pass);
 
                                     if (std.mem.eql(u8, input, dbg_pass)) {
-                                        try self.out.appendSlice("Debug Mode Enabled\n");
+                                        try self.out.appendSlice(self.allocator, "Debug Mode Enabled\n");
 
                                         events.EventManager.event_debug_set.send(.{
                                             .enabled = true,
@@ -830,23 +827,25 @@ pub fn loadList(self: *Vm, ops: []const Operation) !void {
 }
 
 pub fn stringToOps(self: *Vm, conts: []const u8) VmError![]const Operation {
-    var ops: std.array_list.Managed(Operation) = .init(self.allocator);
+    var ops: std.ArrayList(Operation) = .empty;
     errdefer {
-        var temp: std.array_list.Managed(u8) = .init(self.allocator);
-        defer temp.deinit();
-        temp.print("{{", .{}) catch unreachable;
+        var temp: std.ArrayList(u8) = .empty;
+        defer temp.deinit(self.allocator);
+
+        temp.print(self.allocator, "{{", .{}) catch unreachable;
         for (ops.items, 0..) |item, idx| {
             if (idx != 0)
-                temp.print(", ", .{}) catch unreachable;
+                temp.print(self.allocator, ", ", .{}) catch unreachable;
 
-            temp.print("{f}", .{item}) catch unreachable;
+            temp.print(self.allocator, "{f}", .{item}) catch unreachable;
         }
-        temp.print("}}", .{}) catch unreachable;
+        temp.print(self.allocator, "}}", .{}) catch unreachable;
 
         // Dont need this log when im testing as the test implies it works
         if (!builtin.is_test)
             log.warn("Vm operation parsing failed at {s}", .{temp.items});
-        ops.deinit();
+
+        ops.deinit(self.allocator);
     }
 
     var parse_ptr: usize = 0;
@@ -874,7 +873,10 @@ pub fn stringToOps(self: *Vm, conts: []const u8) VmError![]const Operation {
 
             parse_ptr += 8;
 
-            try ops.append(Vm.Operation{ .code = code, .value = value });
+            try ops.append(self.allocator, Vm.Operation{
+                .code = code,
+                .value = value,
+            });
         } else if (kind == 2) {
             var buff_ptr: usize = 0;
             while (parse_ptr + buff_ptr < conts.len and conts[parse_ptr + buff_ptr] != 0) {
@@ -883,7 +885,10 @@ pub fn stringToOps(self: *Vm, conts: []const u8) VmError![]const Operation {
                     return error.InvalidAsm;
                 }
             }
-            try ops.append(Vm.Operation{ .code = code, .string = conts[parse_ptr .. parse_ptr + buff_ptr] });
+            try ops.append(self.allocator, Vm.Operation{
+                .code = code,
+                .string = conts[parse_ptr .. parse_ptr + buff_ptr],
+            });
             parse_ptr += buff_ptr + 1;
         } else if (kind == 3) {
             if (parse_ptr >= conts.len) {
@@ -892,16 +897,21 @@ pub fn stringToOps(self: *Vm, conts: []const u8) VmError![]const Operation {
             const value = conts[parse_ptr];
             parse_ptr += 1;
 
-            try ops.append(Vm.Operation{ .code = code, .value = @as(u64, @intCast(value)) });
+            try ops.append(self.allocator, Vm.Operation{
+                .code = code,
+                .value = @as(u64, @intCast(value)),
+            });
         } else if (kind == 0) {
-            try ops.append(Vm.Operation{ .code = code });
+            try ops.append(self.allocator, Vm.Operation{
+                .code = code,
+            });
         } else {
             log.warn("Invalid operation kind", .{});
             return error.InvalidAsm;
         }
     }
 
-    return ops.toOwnedSlice();
+    return ops.toOwnedSlice(self.allocator);
 }
 
 pub fn loadString(self: *Vm, conts: []const u8) !void {

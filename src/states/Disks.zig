@@ -60,7 +60,7 @@ select_sound: *Audio.Sound,
 remaining: f32 = 10,
 sel: usize = 0,
 auto: bool = true,
-disks: std.array_list.Managed([]const u8) = .init(allocator),
+disks: std.ArrayList([]const u8) = .empty,
 start: usize = 0,
 
 pub fn setup(self: *GSDisks) !void {
@@ -69,7 +69,7 @@ pub fn setup(self: *GSDisks) !void {
     self.sel = 0;
     self.auto = true;
     self.remaining = 10;
-    self.disks.clearAndFree();
+    self.disks.clearAndFree(allocator);
 
     var disks_dir = try std.Io.Dir.cwd().openDir(util.io, "disks", .{
         .iterate = true,
@@ -82,7 +82,7 @@ pub fn setup(self: *GSDisks) !void {
 
         const entry = try allocator.dupe(u8, item.name);
 
-        try self.disks.append(entry);
+        try self.disks.append(allocator, entry);
     }
 
     std.sort.insertion([]const u8, self.disks.items, DiskSorter{
@@ -98,10 +98,10 @@ pub fn setup(self: *GSDisks) !void {
         self.disks.items[idx] = try allocator.print("{c} {s}", .{ ch, copy });
     }
 
-    try self.disks.append("N New Disk");
+    try self.disks.append(allocator, "N New Disk");
     if (self.disks.items.len > 1)
-        try self.disks.append("R Recovery");
-    try self.disks.append("X Quit");
+        try self.disks.append(allocator, "R Recovery");
+    try self.disks.append(allocator, "X Quit");
 }
 
 pub fn deinit(self: *GSDisks) void {
@@ -111,7 +111,7 @@ pub fn deinit(self: *GSDisks) void {
         }
     }
 
-    self.disks.clearAndFree();
+    self.disks.clearAndFree(allocator);
 }
 
 pub fn update(self: *GSDisks, dt: f32) !void {

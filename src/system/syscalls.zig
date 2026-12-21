@@ -118,12 +118,12 @@ fn sysPrint(self: *Vm) VmError!void {
     const a = try self.popStack();
 
     if (a.data().* == .string) {
-        try self.out.appendSlice(a.data().string.data);
+        try self.out.appendSlice(self.allocator, a.data().string.data);
 
         if (headless.is_headless)
             self.yield = true;
     } else if (a.data().* == .value) {
-        try self.out.print("{}", .{a.data().value});
+        try self.out.print(self.allocator, "{}", .{a.data().value});
 
         if (headless.is_headless)
             self.yield = true;
@@ -178,7 +178,7 @@ fn sysOpen(self: *Vm) VmError!void {
     const root = try self.root.resolve();
     const stream = try Stream.open(root, path_str, self);
 
-    try self.streams.append(stream);
+    try self.streams.append(self.allocator, stream);
     try self.pushStackI(self.streams.items.len - 1);
 }
 
@@ -390,19 +390,17 @@ fn sysYield(self: *Vm) VmError!void {
 }
 
 fn sysError(self: *Vm) VmError!void {
-    const msg = try self.popStack();
+    const message = try self.popStack();
 
-    if (msg.data().* != .string) return error.StringMissing;
+    if (message.data().* != .string) return error.StringMissing;
 
-    const msg_string = try self.getOp();
-    defer self.allocator.free(msg_string);
+    const message_string = try self.getOp();
+    defer self.allocator.free(message_string);
 
-    try self.out.appendSlice("Error: ");
-
-    try self.out.appendSlice(msg.data().string.data);
-
-    try self.out.appendSlice("\n");
-    try self.out.appendSlice(msg_string);
+    try self.out.print(self.allocator,
+        \\Error: {s} 
+        \\{s}
+    , .{ message.data().string.data, message_string });
 
     self.stopped = true;
     self.errored = true;
@@ -635,8 +633,8 @@ fn sysSteam(self: *Vm) VmError!void {
             const folder = try root.getFolder(path);
 
             {
-                var folder_list: std.array_list.Managed(*const files.Folder) = .init(self.allocator);
-                defer folder_list.deinit();
+                var folder_list: std.ArrayList(*const files.Folder) = .empty;
+                defer folder_list.deinit(self.allocator);
 
                 try folder.getFoldersRec(&folder_list, true);
                 for (folder_list.items) |item| {
@@ -657,8 +655,8 @@ fn sysSteam(self: *Vm) VmError!void {
             }
 
             {
-                var file_list: std.array_list.Managed(*files.File) = .init(self.allocator);
-                defer file_list.deinit();
+                var file_list: std.ArrayList(*files.File) = .empty;
+                defer file_list.deinit(self.allocator);
 
                 try folder.getFilesRec(&file_list, true);
                 for (file_list.items) |item| {

@@ -28,39 +28,28 @@ pub const DESCRIPTION = "Lists files and folders in a directory";
 pub const HELP = "ls [:help] [path]";
 
 pub fn ls(shell: *Shell, params: *Shell.Params) !Shell.Result {
-    var result_data: std.array_list.Managed(u8) = .init(allocator);
-    defer result_data.deinit();
+    var result_data: std.ArrayList(u8) = .empty;
+    defer result_data.deinit(allocator);
 
     const root = try shell.root.resolve();
-    if (params.next()) |path| {
-        const folder = try root.getFolder(path);
-        const rootlen = folder.name.len;
-        var sub_folder = try folder.getFolders();
-        while (sub_folder) |item| : (sub_folder = item.next_sibling) {
-            try result_data.appendSlice(item.name[rootlen..]);
-            try result_data.append(' ');
-        }
-        var sub_file = try folder.getFiles();
-        while (sub_file) |item| : (sub_file = item.next_sibling) {
-            try result_data.appendSlice(item.name[rootlen..]);
-            try result_data.append(' ');
-        }
-    } else {
-        const folder = try shell.root.resolve();
-        const rootlen = folder.name.len;
-        var sub_folder = try folder.getFolders();
-        while (sub_folder) |item| : (sub_folder = item.next_sibling) {
-            try result_data.appendSlice(item.name[rootlen..]);
-            try result_data.append(' ');
-        }
-        var sub_file = try folder.getFiles();
-        while (sub_file) |item| : (sub_file = item.next_sibling) {
-            try result_data.appendSlice(item.name[rootlen..]);
-            try result_data.append(' ');
-        }
+
+    const folder = if (params.next()) |path|
+        try root.getFolder(path)
+    else
+        // if there are no params default to the cwd
+        try shell.root.resolve();
+
+    const rootlen = folder.name.len;
+    var sub_folder = try folder.getFolders();
+    while (sub_folder) |item| : (sub_folder = item.next_sibling) {
+        try result_data.print(allocator, "{s} ", .{item.name[rootlen..]});
+    }
+    var sub_file = try folder.getFiles();
+    while (sub_file) |item| : (sub_file = item.next_sibling) {
+        try result_data.print(allocator, "{s} ", .{item.name[rootlen..]});
     }
 
     return .{
-        .data = try result_data.toOwnedSlice(),
+        .data = try result_data.toOwnedSlice(allocator),
     };
 }

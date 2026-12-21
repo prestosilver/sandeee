@@ -2,12 +2,12 @@ id: 16
 deps: 15
 from: Epsilon
 to: rob_r@eee.org
-sub: Down with EEE
+sub: Down with %E%E%E
 sys: 255
 
-You probably don't know who EEE is at this point.
+You probably don't know who %E%E%E is at this point.
 I have noticed your skill, and wanted to ask if you would like to help me destroy their monopoly.
-Recently I found a "bug" in EEEAsm that occurs when you run sys 255, can you check that out?
-I want to see if this works on every SandEEE machine.
+Recently I found a "bug" in %E%E%EAsm that occurs when you run sys 255, can you check that out?
+I want to see if this works on every Sand%E%E%E machine.
 
 -- Epsilon Frees All --

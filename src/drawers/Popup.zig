@@ -154,7 +154,7 @@ pub const PopupData = struct {
     pub fn drawContents(self: *PopupData) !void {
         try SpriteBatch.global.addEntry(&.{
             .texture = .none,
-            .verts = try VertArray.init(0),
+            .verts = .empty,
             .shader = ShaderManager.get("base").?.*,
             .clear = .gray(0.75),
         });
@@ -163,7 +163,7 @@ pub const PopupData = struct {
     }
 
     pub fn getVerts(self: *const PopupData, _: Vec3) !VertArray {
-        var result = try VertArray.init(9 * 6 * 2);
+        var result: VertArray = try .capacity(9 * 6 * 2);
         const sprite: u8 = 2;
 
         const close = Rect{
