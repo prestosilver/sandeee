@@ -36,6 +36,14 @@
             .url = "git+https://github.com/prestosilver/wio#420e42bec381d0e59d90e5f12c27120bf0ecb019",
             .hash = "wio-0.0.0-8xHrr-hbCAAiHQPwhohbV7Vg-X5GeQw3-khXSgJnKH3M",
         },
+        .zig_ndk = .{
+            .url = "git+https://github.com/coffeeimpliescode/zig-ndk#7cda89a7805cde0aec94ddc9a176bfcb1497f8e2",
+            .hash = "zig_ndk-0.1.0-qySSvmFeBgAh_Ga6corbDingmAPzX2AmRjM74DTs4Otv",
+        },
+        .android = .{
+            .url = "git+https://github.com/cataggar/zig-android-sdk#cacf7e6e4b8a895b63b47adf48e870aad37db71a",
+            .hash = "android-0.3.0-7iz7QmWLBAD2Q00Yk1WVYn6oUwaMSesUW_ogxvXVg5sz",
+        },
     },
     .paths = .{
         "build",

@@ -1116,3 +1116,7 @@ test {
     _ = util;
     _ = system;
 }
+
+comptime {
+    _ = wio;
+}

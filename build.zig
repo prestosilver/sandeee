@@ -1,12 +1,15 @@
 const std = @import("std");
 const rc = @import("rc");
 const Version = @import("src/data/version.zig");
+const zig_ndk = @import("zig_ndk");
 
 var version: Version = .{
     .program = "os",
     .phase = .seed,
     .index = 10,
 };
+
+const ANDROID_API_LEVEL = 33;
 
 const INTERNAL_IMAGE_FILES = [_][]const u8{ "logo", "load", "sad", "bios", "error" };
 const INTERNAL_SOUND_FILES = [_][]const u8{ "bg", "bios-blip", "bios-select" };
@@ -151,12 +154,13 @@ pub fn createModule(
         steam_mode: SteamMode,
         is_demo: bool,
         is_game: bool,
+        android: bool = false,
     },
     content_path: std.Build.LazyPath,
     ase_eia_builder_exe: *std.Build.Step.Compile,
     era_builder_exe: *std.Build.Step.Compile,
     eff_builder_exe: *std.Build.Step.Compile,
-) *std.Build.Module {
+) !*std.Build.Module {
     const options = b.addOptions();
     options.addOption(Version, "SANDEEE_VERSION", version);
     options.addOption([]const u8, "VERSION_TEXT", options_data.version_text);
@@ -174,6 +178,15 @@ pub fn createModule(
         .optimize = optimize,
     });
     const zaudio_module = zaudio_dependency.module("root");
+
+    if (options_data.android) {
+        const ndk_dep = b.dependency("zig_ndk", .{});
+
+        _ = try zig_ndk.linkAndroid(ndk_dep.builder, ndk_dep.module("ndk"), zaudio_dependency.artifact("miniaudio"), .{
+            .abi = if (target.result.cpu.arch == .aarch64) "arm64-v8a" else if (target.result.cpu.arch == .x86_64) "x86_64" else if (target.result.cpu.arch == .x86) "x86" else if (target.result.cpu.arch == .arm) "armeabi-v7a" else @panic(@tagName(target.result.cpu.arch)),
+            .api_level = ANDROID_API_LEVEL,
+        });
+    }
 
     const flags_dependency = b.dependency("flags", .{
         .target = target,
@@ -579,7 +592,7 @@ pub fn build(b: *std.Build) !void {
         .use_llvm = true,
     });
 
-    const exe_module = createModule(
+    const exe_module = try createModule(
         b,
         target,
         optimize,
@@ -1162,6 +1175,72 @@ pub fn build(b: *std.Build) !void {
     const steam_directory_step = b.addWriteFiles();
     const itch_directory_step = b.addWriteFiles();
 
+    const android_step = b.step("android", "Build an apk");
+
+    if (b.lazyImport(@This(), "android")) |android| {
+        const sdk = android.Sdk.create(b, .{});
+
+        const apk = sdk.createApk(.{
+            .name = "SandEEE",
+            .build_tools_version = "37.0.0",
+            .ndk_version = "30.0.16248370",
+            .api_level = @fromBackingInt(ANDROID_API_LEVEL),
+        });
+        apk.setKeyStore(sdk.createKeyStore(.example));
+        apk.setAndroidManifest(b.path("content/android/AndroidManifest.xml"));
+        apk.addResourceDirectory(b.path("content/android/res"));
+        @import("wio").setupApk(b.dependency("wio", .{}), apk);
+        const ndk_dependency = b.dependency("zig_ndk", .{});
+
+        for (android.resolveTargets(b, .{
+            .default_target = b.resolveTargetQuery(.{
+                .os_tag = .linux,
+                .cpu_arch = .aarch64,
+                .abi = .android,
+                .android_api_level = ANDROID_API_LEVEL,
+            }),
+            .all_targets = true,
+        })) |android_target| {
+            const module = try createModule(
+                b,
+                android_target,
+                optimize,
+                .{
+                    .version_text = version_text,
+                    .disable_audio = disable_audio,
+                    .disable_email = disable_email,
+                    .default_panic = default_panic,
+                    .steam_mode = steam_mode,
+                    .is_demo = is_demo,
+                    .is_game = true,
+                    .android = true,
+                },
+                content_path,
+                ase_eia_builder_exe,
+                era_builder_exe,
+                eff_builder_exe,
+            );
+
+            const lib = b.addLibrary(.{
+                .linkage = .dynamic,
+                .name = "main",
+                .root_module = module,
+            });
+
+            _ = try zig_ndk.linkAndroid(b, ndk_dependency.module("ndk"), lib, .{
+                .abi = if (android_target.result.cpu.arch == .aarch64) "arm64-v8a" else if (android_target.result.cpu.arch == .x86_64) "x86_64" else if (android_target.result.cpu.arch == .x86) "x86" else if (android_target.result.cpu.arch == .arm) "armeabi-v7a" else @panic(@tagName(android_target.result.cpu.arch)),
+                .api_level = ANDROID_API_LEVEL,
+            });
+
+            apk.addArtifact(lib);
+        }
+
+        var install_apk = apk.addInstallApk();
+        install_apk.dest_rel_path = "SandEEE.apk";
+        install_apk.dir = .{ .custom = "pub/android" };
+        android_step.dependOn(&install_apk.step);
+    }
+
     {
         // Steam build
         const steam_vdf_game_conts = @embedFile("build/steam/upload_4124360.vdf");
@@ -1175,7 +1254,7 @@ pub fn build(b: *std.Build) !void {
 
         _ = steam_directory_step.addCopyFile(steam_install_disk_image_path, "content/recovery.eee");
 
-        const exe_mod_pub_linux = createModule(b, target, .fast, .{
+        const exe_mod_pub_linux = try createModule(b, target, .fast, .{
             .version_text = version_text,
             .disable_audio = false,
             .disable_email = false,
@@ -1193,7 +1272,7 @@ pub fn build(b: *std.Build) !void {
 
         _ = steam_directory_step.addCopyFile(exe_pub_linux.getEmittedBin(), "linux/SandEEE");
 
-        const exe_mod_pub_windows = createModule(b, b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }), .fast, .{
+        const exe_mod_pub_windows = try createModule(b, b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }), .fast, .{
             .version_text = version_text,
             .disable_audio = false,
             .disable_email = false,
@@ -1234,7 +1313,7 @@ pub fn build(b: *std.Build) !void {
 
         _ = steam_directory_step.addCopyFile(steam_demo_install_disk_image_path, "content_demo/recovery.eee");
 
-        const exe_mod_pub_linux = createModule(b, target, .fast, .{
+        const exe_mod_pub_linux = try createModule(b, target, .fast, .{
             .version_text = version_text,
             .disable_audio = false,
             .disable_email = false,
@@ -1252,7 +1331,7 @@ pub fn build(b: *std.Build) !void {
 
         _ = steam_directory_step.addCopyFile(exe_pub_linux.getEmittedBin(), "linux_demo/SandEEE");
 
-        const exe_mod_pub_windows = createModule(b, b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }), .fast, .{
+        const exe_mod_pub_windows = try createModule(b, b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }), .fast, .{
             .version_text = version_text,
             .disable_audio = false,
             .disable_email = false,
@@ -1291,7 +1370,7 @@ pub fn build(b: *std.Build) !void {
         _ = itch_directory_step.addCopyFile(itch_install_disk_image_path, "linux/content/recovery.eee");
         _ = itch_directory_step.addCopyFile(itch_install_disk_image_path, "windows/content/recovery.eee");
 
-        const exe_mod_pub_linux = createModule(b, target, .fast, .{
+        const exe_mod_pub_linux = try createModule(b, target, .fast, .{
             .version_text = version_text,
             .disable_audio = false,
             .disable_email = false,
@@ -1309,7 +1388,7 @@ pub fn build(b: *std.Build) !void {
 
         _ = itch_directory_step.addCopyFile(exe_pub_linux.getEmittedBin(), "linux/SandEEE");
 
-        const exe_mod_pub_windows = createModule(b, b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }), .fast, .{
+        const exe_mod_pub_windows = try createModule(b, b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }), .fast, .{
             .version_text = version_text,
             .disable_audio = false,
             .disable_email = false,
@@ -1350,7 +1429,7 @@ pub fn build(b: *std.Build) !void {
         _ = itch_directory_step.addCopyFile(itch_install_disk_image_path, "linux-demo/content/recovery.eee");
         _ = itch_directory_step.addCopyFile(itch_install_disk_image_path, "windows-demo/content/recovery.eee");
 
-        const exe_mod_pub_linux = createModule(b, target, .fast, .{
+        const exe_mod_pub_linux = try createModule(b, target, .fast, .{
             .version_text = version_text,
             .disable_audio = false,
             .disable_email = false,
@@ -1368,7 +1447,7 @@ pub fn build(b: *std.Build) !void {
 
         _ = itch_directory_step.addCopyFile(exe_pub_linux.getEmittedBin(), "linux-demo/SandEEE");
 
-        const exe_mod_pub_windows = createModule(b, b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }), .fast, .{
+        const exe_mod_pub_windows = try createModule(b, b.resolveTargetQuery(.{ .os_tag = .windows, .abi = .gnu }), .fast, .{
             .version_text = version_text,
             .disable_audio = false,
             .disable_email = false,
@@ -1413,6 +1492,7 @@ pub fn build(b: *std.Build) !void {
     itch_step.dependOn(&install_itch_directory_step.step);
 
     const pub_step = b.step("pub", "Build all public builds");
+    pub_step.dependOn(android_step);
     pub_step.dependOn(steam_step);
     pub_step.dependOn(itch_step);
     pub_step.dependOn(www_step);
