@@ -1,8 +1,13 @@
-#version 330 core
+#version 300 es
+
+#ifdef GL_ES
+precision mediump float;
+#endif
+
 layout (location = 0) in vec3 aVertex;
 
-uniform float screen_width = 1024;
-uniform float screen_height = 600;
+uniform float screen_width;
+uniform float screen_height;
 
 out vec3 SCREEN_UV;
 

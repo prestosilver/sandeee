@@ -1,4 +1,8 @@
-#version 330 core
+#version 300 es
+
+#ifdef GL_ES
+precision mediump float;
+#endif
 
 in vec3 SCREEN_UV;
 
@@ -6,27 +10,27 @@ out vec4 color;
 
 uniform sampler2D tex;
 
-uniform float time = 0;
+uniform float time;
 
 uniform int crt_enable;
 uniform int dither_enable;
 
-uniform float screen_width = 1024;
-uniform float screen_height = 600;
+uniform float screen_width;
+uniform float screen_height;
 
 // Color bleeding
-uniform float color_bleeding = 1.1;
-uniform float bleeding_range_x = 3;
-uniform float bleeding_range_y = 3;
+const float color_bleeding = 1.1;
+const float bleeding_range_x = 3.0;
+const float bleeding_range_y = 3.0;
 
 // Scanline
-uniform float lines_distance = 4.0;
-uniform float scan_size = 3.0;
-uniform float scanline_alpha = 0.85;
-uniform float lines_velocity = -2.0;
+const float lines_distance = 4.0;
+const float scan_size = 3.0;
+const float scanline_alpha = 0.85;
+const float lines_velocity = -2.0;
 
 #define COLOR_STEPS 8.0
-#define GAMMA 2
+#define GAMMA 2.0
 #define distortion 0.075
 #define START_TIME 1.00
 #define MAXB 0.75
@@ -52,7 +56,7 @@ void get_color_bleeding(inout vec4 current_color,inout vec4 color_left) {
 }
 
 void get_color_scanline(vec2 uv,inout vec4 c,float time) {
-    float line_row = floor((uv.y * screen_height/2/scan_size) + mod(time*lines_velocity, lines_distance));
+    float line_row = floor((uv.y * screen_height/2.0/scan_size) + mod(time*lines_velocity, lines_distance));
     float n = 1.0 - ceil((mod(line_row,lines_distance)/lines_distance));
     c = c - n*c*(1.0 - scanline_alpha);
     c.a = 1.0;
@@ -79,8 +83,8 @@ vec4 get_color_pos(vec2 pos) {
         return vec4(result, 1.0);
     }
 
-    int x = int(mod(pos.x * screen_width / 2, 2.0)); 
-    int y = int(mod(pos.y * screen_height / 2, 2.0)); 
+    int x = int(mod(pos.x * screen_width / 2.0, 2.0)); 
+    int y = int(mod(pos.y * screen_height / 2.0, 2.0)); 
     int index = x + y * 2;
     float limit = 0.0;
 
@@ -99,9 +103,9 @@ vec4 get_color_pos(vec2 pos) {
 
     vec3 mul;
 
-    mul.r = abs((result - act) / (act - other)).r < limit ? 0 : 1.0;
-    mul.g = abs((result - act) / (act - other)).g < limit ? 0 : 1.0;
-    mul.b = abs((result - act) / (act - other)).b < limit ? 0 : 1.0;
+    mul.r = abs((result - act) / (act - other)).r < limit ? 0.0 : 1.0;
+    mul.g = abs((result - act) / (act - other)).g < limit ? 0.0 : 1.0;
+    mul.b = abs((result - act) / (act - other)).b < limit ? 0.0 : 1.0;
 
     result = mix(act, other, mul);
 
@@ -110,7 +114,7 @@ vec4 get_color_pos(vec2 pos) {
 
 void main()
 {
-    vec2 xy = (SCREEN_UV.xy + vec2(1)) / 2;
+    vec2 xy = (SCREEN_UV.xy + vec2(1.0)) / 2.0;
 
     if (crt_enable == 0) {
         color = get_color_pos(xy);
@@ -121,7 +125,7 @@ void main()
     xy = mix(xy, distort(xy, vec2(1)), step(d, 1.5));
     xy.x += displace(xy) * 0.0625;
 
-    float bar = clamp(exp(1.0 - mod(((xy.y + 1) / 2) + time*0.2, 1.)), 1.0, 1.2) - 0.2;
+    float bar = clamp(exp(1.0 - mod(((xy.y + 1.0) / 2.0) + time*0.2, 1.0)), 1.0, 1.2) - 0.2;
 
     float pixel_size_x = 0.5/screen_width*bleeding_range_x;
     float pixel_size_y = 0.5/screen_height*bleeding_range_y;
@@ -133,8 +137,8 @@ void main()
     vec4 c = current_color+color_left;
     get_color_scanline(SCREEN_UV.xy,c,time);
 
-    c = mix(vec4(0, 0, 0, 1), c, smoothstep(0 - pixel_size_y, 0, xy.y) * (1.0 - smoothstep(1, 1 + pixel_size_y, xy.y)) * smoothstep(0 - pixel_size_x, 0, xy.x) * (1.0 - smoothstep(1, 1 + pixel_size_x, xy.x)));
-    float mul = clamp(time / START_TIME, 0, MAXB);
+    c = mix(vec4(0., 0., 0., 1.), c, smoothstep(0.0 - pixel_size_y, 0., xy.y) * (1.0 - smoothstep(1., 1. + pixel_size_y, xy.y)) * smoothstep(0. - pixel_size_x, 0., xy.x) * (1.0 - smoothstep(1., 1. + pixel_size_x, xy.x)));
+    float mul = clamp(time / START_TIME, 0.0, MAXB);
 
     color = vec4(c.rgb, c.a * mul);
     color = pow(color, vec4(vec3(1.0 / GAMMA), 1.0));

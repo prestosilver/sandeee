@@ -182,6 +182,7 @@ pub fn createModule(
     if (options_data.android) {
         const ndk_dep = b.dependency("zig_ndk", .{});
 
+        zaudio_dependency.artifact("miniaudio").root_module.pic = true;
         _ = try zig_ndk.linkAndroid(ndk_dep.builder, ndk_dep.module("ndk"), zaudio_dependency.artifact("miniaudio"), .{
             .abi = if (target.result.cpu.arch == .aarch64) "arm64-v8a" else if (target.result.cpu.arch == .x86_64) "x86_64" else if (target.result.cpu.arch == .x86) "x86" else if (target.result.cpu.arch == .arm) "armeabi-v7a" else @panic(@tagName(target.result.cpu.arch)),
             .api_level = ANDROID_API_LEVEL,
@@ -1199,7 +1200,7 @@ pub fn build(b: *std.Build) !void {
                 .abi = .android,
                 .android_api_level = ANDROID_API_LEVEL,
             }),
-            .all_targets = true,
+            .all_targets = false,
         })) |android_target| {
             const module = try createModule(
                 b,
@@ -1209,7 +1210,7 @@ pub fn build(b: *std.Build) !void {
                     .version_text = version_text,
                     .disable_audio = disable_audio,
                     .disable_email = disable_email,
-                    .default_panic = default_panic,
+                    .default_panic = true,
                     .steam_mode = steam_mode,
                     .is_demo = is_demo,
                     .is_game = true,

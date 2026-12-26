@@ -33,8 +33,9 @@
             .hash = "zaudio-0.11.0-dev-_M-91pt8QQDeq8QvBRqa2RZ6EPFLZv2onBXrHaUk9VUS",
         },
         .wio = .{
-            .url = "git+https://github.com/prestosilver/wio#420e42bec381d0e59d90e5f12c27120bf0ecb019",
-            .hash = "wio-0.0.0-8xHrr-hbCAAiHQPwhohbV7Vg-X5GeQw3-khXSgJnKH3M",
+            .path = "../wio",
+        //    .url = "git+https://github.com/prestosilver/wio#420e42bec381d0e59d90e5f12c27120bf0ecb019",
+        //    .hash = "wio-0.0.0-8xHrr-hbCAAiHQPwhohbV7Vg-X5GeQw3-khXSgJnKH3M",
         },
         .zig_ndk = .{
             .url = "git+https://github.com/coffeeimpliescode/zig-ndk#7cda89a7805cde0aec94ddc9a176bfcb1497f8e2",
