@@ -1,4 +1,5 @@
 const std = @import("std");
+const wio = @import("wio");
 const builtin = @import("builtin");
 
 const util = @import("../util.zig");
@@ -33,6 +34,10 @@ pub fn sandEEELogFn(
 ) void {
     if (builtin.is_test) {
         return;
+    }
+
+    if (builtin.target.abi.isAndroid()) {
+        return wio.backend.logFn(level, scope, format, args);
     }
 
     const scope_prefix = "(" ++ switch (scope) {

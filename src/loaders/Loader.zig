@@ -90,6 +90,8 @@ pub fn load(self: *Self, prog: *f32, start: f32, total: f32) !Unloader {
         }
     }
 
+    log.info("Load {s} {}%", .{ self.name, @as(usize, @intFromFloat(total * 100)) });
+
     try self.vtable.load(self.ptr);
     self.loaded = true;
 

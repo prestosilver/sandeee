@@ -20,6 +20,7 @@ const VertArray = util.VertArray;
 const Texture = util.Texture;
 const Shader = util.Shader;
 const allocator = util.allocator;
+const log = util.log;
 
 const files = system.files;
 
@@ -72,18 +73,20 @@ pub fn initMem(data: []const u8) !Font {
     // bind and size image
     texture.bind(.@"2d");
     zgl.pixelStore(.unpack_alignment, 1);
-    zgl.textureImage2D(.@"2d", 0, .red, @intFromFloat(atlas_size.w), @intFromFloat(atlas_size.h), .rgba, .unsigned_byte, null);
+    zgl.textureImage2D(.@"2d", 0, .rgba, @intFromFloat(atlas_size.w), @intFromFloat(atlas_size.h), .rgba, .unsigned_byte, null);
+
+    log.info("create font texture", .{});
 
     // set some params for the fonts texture
-    texture.parameter(.min_filter, .nearest);
-    texture.parameter(.mag_filter, .nearest);
+    zgl.texParameter(.@"2d", .min_filter, .nearest);
+    zgl.texParameter(.@"2d", .mag_filter, .nearest);
 
     var x: usize = 0;
 
     for (0..128) |i| {
         var char_start = 4 + 3 + (char_width * char_height * i);
 
-        texture.subImage2D(0, x, 0, char_width, char_height, .red, .unsigned_byte, data[char_start..].ptr);
+        zgl.texSubImage2D(.@"2d", 0, x, 0, char_width, char_height, .red, .unsigned_byte, data[char_start..].ptr);
 
         chars[i + 128] = Char{
             .size = .{
@@ -103,7 +106,7 @@ pub fn initMem(data: []const u8) !Font {
 
         char_start = 4 + 3 + (char_width * char_height * (i + 128));
 
-        texture.subImage2D(0, x, char_height, char_width, char_height, .red, .unsigned_byte, data[char_start..].ptr);
+        zgl.texSubImage2D(.@"2d", 0, x, char_height, char_width, char_height, .red, .unsigned_byte, data[char_start..].ptr);
 
         chars[i] = Char{
             .size = .{

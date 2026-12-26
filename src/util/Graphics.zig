@@ -25,7 +25,10 @@ const log = util.log;
 
 const strings = data.strings;
 
-const gl_options: wio.GlOptions = .{};
+const gl_options: wio.GlOptions = .{
+    .api = if (wio.backend_name == .android) .gles2 else .gl,
+    .major_version = if (wio.backend_name == .android) 2 else 1,
+};
 
 const DEFAULT_REFRESH_RATE = 60;
 
@@ -93,7 +96,7 @@ pub fn init(title: []const u8, options: GraphicsOptions) !void {
     });
 
     // TODO: fix windowed fullscreen
-    const mode: wio.WindowMode = if (options.fullscreen and options.real_fullscreen) .fullscreen else .normal;
+    const mode: wio.WindowMode = if (wio.backend_name != .android and options.fullscreen and options.real_fullscreen) .fullscreen else .normal;
 
     window = try .create(.{
         .title = title,
@@ -110,12 +113,16 @@ pub fn init(title: []const u8, options: GraphicsOptions) !void {
         .options = gl_options,
     });
 
+    log.info("init gl", .{});
+
     window.glMakeContextCurrent(gl_context);
 
     zgl.loadExtensions({}, getGlFn) catch |err| switch (err) {
         error.EntryPointNotFound => {},
         // else => return err,
     };
+    log.info("init gl ext", .{});
+
     zgl.debugMessageCallback({}, glDebug);
 
     window.glSwapInterval(1);
@@ -133,6 +140,8 @@ pub fn init(title: []const u8, options: GraphicsOptions) !void {
     is_init = true;
 
     size = options.size;
+
+    log.info("init graphics", .{});
 }
 
 pub fn poll() void {

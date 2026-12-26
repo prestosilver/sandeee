@@ -45,8 +45,8 @@ pub fn upload(self: *Texture) !void {
     if (self.tex == .invalid) {
         self.tex = zgl.genTexture();
         self.tex.bind(.@"2d");
-        self.tex.parameter(.min_filter, .nearest);
-        self.tex.parameter(.mag_filter, .nearest);
+        zgl.texParameter(.@"2d", .min_filter, .nearest);
+        zgl.texParameter(.@"2d", .mag_filter, .nearest);
     } else {
         self.tex.bind(.@"2d");
     }
@@ -56,7 +56,7 @@ pub fn upload(self: *Texture) !void {
     if (self.size.w == self.old_size.w and
         self.size.h == self.old_size.h)
     {
-        self.tex.subImage2D(0, 0, 0, @intFromFloat(self.size.w), @intFromFloat(self.size.h), .rgba, .unsigned_byte, @ptrCast(self.buffer));
+        zgl.texSubImage2D(.@"2d", 0, 0, 0, @intFromFloat(self.size.w), @intFromFloat(self.size.h), .rgba, .unsigned_byte, @ptrCast(self.buffer));
     } else {
         zgl.textureImage2D(.@"2d", 0, .rgba, @intFromFloat(self.size.w), @intFromFloat(self.size.h), .rgba, .unsigned_byte, @ptrCast(self.buffer));
         self.old_size = self.size;

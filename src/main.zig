@@ -510,9 +510,16 @@ pub fn fullPanic(msg: []const u8, first_trace_addr: ?usize) noreturn {
 var is_crt = true;
 var fullscreen_mode: enum { disabled, enabled, real } = .enabled;
 
-pub fn main(init: std.process.Init) void {
-    util.io = init.io;
-    util.env = &init.minimal.environ;
+pub fn main(init: std.process.Init.Minimal) void {
+    var threaded: std.Io.Threaded = .init(allocator, .{
+        .argv0 = .init(init.args),
+        .environ = init.environ,
+    });
+    defer threaded.deinit();
+
+    util.io = threaded.io();
+
+    util.env = &init.environ;
 
     defer log.deinit();
 
@@ -520,11 +527,11 @@ pub fn main(init: std.process.Init) void {
     var headless_cmd: ?[]const u8 = null;
     var cwd_change = false;
 
-    const args = init.minimal.args.toSlice(allocator) catch std.debug.panic("Out of memory", .{});
+    const args = init.args.toSlice(allocator) catch std.debug.panic("Out of memory", .{});
     defer allocator.free(args);
 
     const cli = flags.parse(
-        init.io,
+        util.io,
         args,
         "SandEEE",
 
@@ -561,7 +568,7 @@ pub fn main(init: std.process.Init) void {
         .{},
     );
 
-    is_crt = !cli.no_crt;
+    is_crt = cli.no_crt;
     headless.is_headless = cli.headless;
     LoadingState.no_load_thread = cli.no_threads;
 
@@ -577,13 +584,13 @@ pub fn main(init: std.process.Init) void {
     }
 
     if (cli.cwd) |new_cwd| {
-        const dir = std.Io.Dir.cwd().openDir(init.io, new_cwd, .{}) catch |err| {
+        const dir = std.Io.Dir.cwd().openDir(util.io, new_cwd, .{}) catch |err| {
             log.log.err("Failed to change cwd to '{s}' {}", .{ new_cwd, err });
             return;
         };
-        defer dir.close(init.io);
+        defer dir.close(util.io);
 
-        std.process.setCurrentDir(init.io, dir) catch |err| {
+        std.process.setCurrentDir(util.io, dir) catch |err| {
             log.log.err("Failed to change cwd to '{s}' {}", .{ new_cwd, err });
             return;
         };
@@ -591,13 +598,13 @@ pub fn main(init: std.process.Init) void {
     }
 
     if (cli.headless_script) |script| {
-        var file = std.Io.Dir.cwd().openFile(init.io, script, .{}) catch |err| {
+        var file = std.Io.Dir.cwd().openFile(util.io, script, .{}) catch |err| {
             log.log.err("Failed to load headless script '{s}' {}", .{ script, err });
             return;
         };
-        defer file.close(init.io);
+        defer file.close(util.io);
 
-        var reader = file.reader(init.io, &.{});
+        var reader = file.reader(util.io, &.{});
         headless_cmd = reader.interface.allocRemaining(allocator, .unlimited) catch {
             log.log.err("Out of memory", .{});
             return;
@@ -619,9 +626,11 @@ pub fn main(init: std.process.Init) void {
 
     cwd.access(util.io, "disks", .{}) catch
         cwd.createDir(util.io, "disks", .default_dir) catch
-        std.debug.panic("Cannot make disks directory.", .{});
+        {}; //  std.debug.panic("Cannot make disks directory.", .{});
 
     runGame() catch |err| {
+        std.log.err("fatal {s}", .{@errorName(err)});
+
         const name = switch (err) {
             error.FramebufferSetupFail, error.ShaderCompileError => "Your GPU might not support SandEEE.",
             error.NoDevice => "Your audio hardware might not support SandEEE.",
@@ -818,7 +827,7 @@ fn runGame() !void {
 
         quad_vertex_array_id = zgl.genBuffer();
         quad_vertex_array_id.bind(.array_buffer);
-        quad_vertex_array_id.data(zgl.Float, &FULL_QUAD, .dynamic_draw);
+        zgl.bufferData(.array_buffer, zgl.Float, &FULL_QUAD, .dynamic_draw);
 
         // create color texture
         rendered_texture = zgl.genTexture();
@@ -827,18 +836,16 @@ fn runGame() !void {
         rendered_texture.bind(.@"2d");
 
         // poor filtering needed
-        rendered_texture.parameter(.mag_filter, .linear);
-        rendered_texture.parameter(.min_filter, .linear);
-        rendered_texture.parameter(.wrap_s, .clamp_to_edge);
-        rendered_texture.parameter(.wrap_t, .clamp_to_edge);
+        zgl.texParameter(.@"2d", .mag_filter, .linear);
+        zgl.texParameter(.@"2d", .min_filter, .linear);
+        zgl.texParameter(.@"2d", .wrap_s, .clamp_to_edge);
+        zgl.texParameter(.@"2d", .wrap_t, .clamp_to_edge);
 
         const graphics_size = Graphics.getSize();
         zgl.textureImage2D(.@"2d", 0, .rgb, @intFromFloat(graphics_size.w), @intFromFloat(graphics_size.h), .rgb, .unsigned_byte, null);
 
         // create depth texture
         depth_render_buffer = zgl.genRenderbuffer();
-        depth_render_buffer.bind(.buffer);
-
         depth_render_buffer.storage(.buffer, .depth_component, @intFromFloat(graphics_size.w), @intFromFloat(graphics_size.h));
 
         framebuffer_name.renderbuffer(.buffer, .depth, .buffer, depth_render_buffer);
@@ -846,9 +853,15 @@ fn runGame() !void {
 
         zgl.drawBuffers(&.{.color0});
 
-        if (zgl.checkFramebufferStatus(.buffer) != .complete)
+        const status = zgl.checkFramebufferStatus(.buffer);
+        if (status != .complete) {
+            log.log.err("frame buffer status {x}", .{@backingInt(status)});
+
             return error.FramebufferSetupFail;
+        }
     }
+
+    std.log.err("init framebuffer :o", .{});
 
     // give spritebatch size
     SpriteBatch.global.size = Graphics.getSizePtr();

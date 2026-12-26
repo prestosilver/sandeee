@@ -33,11 +33,13 @@ pub fn init(comptime total: u32, files: [total]ShaderFile) !Shader {
         shader.source(1, &code);
         shader.compile();
 
+        log.info("{s}", .{@tagName(file.kind)});
+
         if (shader.get(.compile_status) == 0) {
             const info_log = try shader.getCompileLog(allocator);
             defer allocator.free(info_log);
 
-            log.info("{s}", .{info_log});
+            log.err("{s}", .{info_log});
 
             return error.ShaderCompileError;
         }
@@ -51,7 +53,7 @@ pub fn init(comptime total: u32, files: [total]ShaderFile) !Shader {
         const info_log = try program.getCompileLog(allocator);
         defer allocator.free(info_log);
 
-        log.info("{s}", .{info_log});
+        log.err("{s}", .{info_log});
 
         return error.ShaderCompileError;
     }
