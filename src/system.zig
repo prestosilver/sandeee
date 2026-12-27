@@ -5,6 +5,7 @@ pub const Shell = @import("system/Shell.zig");
 pub const Telem = @import("system/Telem.zig");
 pub const Mail = @import("system/Mail.zig");
 pub const Vm = @import("system/Vm.zig");
+pub const Io = @import("system/Io.zig");
 pub const syscalls = @import("system/syscalls.zig");
 pub const headless = @import("system/headless.zig");
 pub const files = @import("system/files.zig");

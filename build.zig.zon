@@ -36,6 +36,7 @@
             .url = "git+https://github.com/prestosilver/wio#420e42bec381d0e59d90e5f12c27120bf0ecb019",
             .hash = "wio-0.0.0-8xHrr-hbCAAiHQPwhohbV7Vg-X5GeQw3-khXSgJnKH3M",
         },
+        .android = .{ .path = "../zig-android-sdk" },
     },
     .paths = .{
         "build",

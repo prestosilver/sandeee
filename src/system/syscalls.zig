@@ -12,6 +12,7 @@ const ShaderManager = util.ShaderManager;
 const log = util.log;
 const Font = util.Font;
 
+const Io = system.Io;
 const Stream = system.Stream;
 const Vm = system.Vm;
 const files = system.files;
@@ -49,6 +50,8 @@ const SyscallId = enum(u64) {
     status = 22,
     delete_file = 23,
     steam = 24,
+    io_read = 25,
+    io_write = 26,
 };
 
 pub const SysCall = struct {
@@ -96,6 +99,10 @@ pub const SysCall = struct {
             .status = .{ .run_fn = sysStatus },
             .delete_file = .{ .run_fn = sysDelete },
             .steam = .{ .run_fn = sysSteam },
+
+            // io
+            .io_read = .{ .run_fn = sysIoRead },
+            .io_write = .{ .run_fn = sysIoWrite },
         },
     );
 
@@ -741,4 +748,25 @@ fn sysSteam(self: *Vm) VmError!void {
     }
 
     return error.UnknownError;
+}
+
+fn sysIoRead(self: *Vm) VmError!void {
+    const name = try self.popStack();
+
+    if (name.data().* != .string) return error.StringMissing;
+
+    const cont = Io.sysRead(name.data().string.data) catch |err| try self.allocator.dupe(u8, @errorName(err));
+    defer self.allocator.free(cont);
+
+    try self.pushStackS(try .init(cont));
+}
+
+fn sysIoWrite(self: *Vm) VmError!void {
+    const data = try self.popStack();
+    const name = try self.popStack();
+
+    if (name.data().* != .string) return error.StringMissing;
+    if (data.data().* != .string) return error.StringMissing;
+
+    try Io.sysWrite(name.data().string.data, data.data().string.data);
 }
