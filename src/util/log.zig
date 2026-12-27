@@ -36,10 +36,6 @@ pub fn sandEEELogFn(
         return;
     }
 
-    if (builtin.target.abi.isAndroid()) {
-        return wio.backend.logFn(level, scope, format, args);
-    }
-
     const scope_prefix = "(" ++ switch (scope) {
         .SandEEE, .Steam, .OpenGL, std.log.default_log_scope => @tagName(scope),
         else => if (@backingInt(level) <= @backingInt(std.log.Level.err))
@@ -57,21 +53,23 @@ pub fn sandEEELogFn(
         .debug => "\x1b[92m",
     };
 
-    // Print the message to stderr, silently ignoring any errors
-    if (@import("builtin").mode == .debug) {
-        const writer = util.io.lockStderr(&.{}, null) catch unreachable;
-        defer util.io.unlockStderr();
+    if (wio.backend_name != .android) {
+        // Print the message to stderr, silently ignoring any errors
+        if (@import("builtin").mode == .debug) {
+            const writer = util.io.lockStderr(&.{}, null) catch unreachable;
+            defer util.io.unlockStderr();
 
-        var stderr_writer = writer.file_writer;
-        stderr_writer.interface.print(color ++ prefix ++ format ++ "\x1b[m\n", args) catch {};
-    }
+            var stderr_writer = writer.file_writer;
+            stderr_writer.interface.print(color ++ prefix ++ format ++ "\x1b[m\n", args) catch {};
+        }
 
-    if (log_file) |_| {
-        log_lock.lock(util.io) catch unreachable;
-        defer log_lock.unlock(util.io);
+        if (log_file) |_| {
+            log_lock.lock(util.io) catch unreachable;
+            defer log_lock.unlock(util.io);
 
-        log_file_writer.interface.print(prefix ++ format ++ "\n", args) catch return;
-    }
+            log_file_writer.interface.print(prefix ++ format ++ "\n", args) catch return;
+        }
+    } else wio.backend.logFn(level, scope, format, args);
 
     if (stop_logs)
         return;
