@@ -73,7 +73,7 @@ pub fn loadMem(data: []const u8) !Font {
     // bind and size image
     texture.bind(.@"2d");
     zgl.pixelStore(.unpack_alignment, 1);
-    zgl.textureImage2D(.@"2d", 0, .rgba, @intFromFloat(atlas_size.w), @intFromFloat(atlas_size.h), .rgba, .unsigned_byte, null);
+    zgl.textureImage2D(.@"2d", 0, @fromBackingInt(0x8229), @intFromFloat(atlas_size.w), @intFromFloat(atlas_size.h), .red, .unsigned_byte, null);
 
     log.info("create font texture", .{});
 
