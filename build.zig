@@ -2,6 +2,7 @@ const std = @import("std");
 const rc = @import("rc");
 const Version = @import("src/data/version.zig");
 const zig_ndk = @import("zig_ndk");
+const android = @import("android");
 
 var version: Version = .{
     .program = "os",
@@ -1178,7 +1179,10 @@ pub fn build(b: *std.Build) !void {
 
     const android_step = b.step("android", "Build an apk");
 
-    if (b.lazyImport(@This(), "android")) |android| {
+    {
+        const android_directory_step = b.addWriteFiles();
+        _ = android_directory_step.addCopyFile(install_disk_image_path, "content/recovery.eee");
+
         const sdk = android.Sdk.create(b, .{});
 
         const apk = sdk.createApk(.{
@@ -1190,7 +1194,16 @@ pub fn build(b: *std.Build) !void {
         apk.setKeyStore(sdk.createKeyStore(.example));
         apk.setAndroidManifest(b.path("content/android/AndroidManifest.xml"));
         apk.addResourceDirectory(b.path("content/android/res"));
-        @import("wio").setupApk(b.dependency("wio", .{}), apk);
+        apk.addAssetDirectory(android_directory_step.getDirectory());
+        apk.addJavaSourceFiles(.{
+            .root = b.path("content/android"),
+            .files = &.{
+                "SandEEEActivity.java",
+                "SandEEESurfaceView.java",
+                "SandEEEInputConnection.java",
+            },
+        });
+
         const ndk_dependency = b.dependency("zig_ndk", .{});
 
         for (android.resolveTargets(b, .{
@@ -1200,7 +1213,7 @@ pub fn build(b: *std.Build) !void {
                 .abi = .android,
                 .android_api_level = ANDROID_API_LEVEL,
             }),
-            .all_targets = false,
+            .all_targets = true,
         })) |android_target| {
             const module = try createModule(
                 b,
@@ -1227,7 +1240,6 @@ pub fn build(b: *std.Build) !void {
                 .name = "main",
                 .root_module = module,
             });
-
             _ = try zig_ndk.linkAndroid(b, ndk_dependency.module("ndk"), lib, .{
                 .abi = if (android_target.result.cpu.arch == .aarch64) "arm64-v8a" else if (android_target.result.cpu.arch == .x86_64) "x86_64" else if (android_target.result.cpu.arch == .x86) "x86" else if (android_target.result.cpu.arch == .arm) "armeabi-v7a" else @panic(@tagName(android_target.result.cpu.arch)),
                 .api_level = ANDROID_API_LEVEL,

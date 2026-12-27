@@ -423,13 +423,13 @@ fn displayResize(event: input_events.EventDisplayResize) !void {
     zgl.textureImage2D(.@"2d", 0, .rgb, @intFromFloat(graphics_size.w), @intFromFloat(graphics_size.h), .rgb, .unsigned_byte, null);
 
     // Poor filtering. Needed !
-    rendered_texture.parameter(.mag_filter, .linear);
-    rendered_texture.parameter(.min_filter, .linear);
-    rendered_texture.parameter(.wrap_s, .clamp_to_edge);
-    rendered_texture.parameter(.wrap_t, .clamp_to_edge);
+    zgl.texParameter(.@"2d", .mag_filter, .linear);
+    zgl.texParameter(.@"2d", .min_filter, .linear);
+    zgl.texParameter(.@"2d", .wrap_s, .clamp_to_edge);
+    zgl.texParameter(.@"2d", .wrap_t, .clamp_to_edge);
 
     depth_render_buffer.bind(.buffer);
-    depth_render_buffer.storage(.buffer, .depth_component, @intFromFloat(graphics_size.w), @intFromFloat(graphics_size.h));
+    depth_render_buffer.storage(.buffer, @fromBackingInt(0x88F0), @intFromFloat(graphics_size.w), @intFromFloat(graphics_size.h));
 }
 
 const panic = std.debug.FullPanic(
@@ -568,7 +568,7 @@ pub fn main(init: std.process.Init.Minimal) void {
         .{},
     );
 
-    is_crt = cli.no_crt;
+    is_crt = wio.backend_name != .android and !cli.no_crt;
     headless.is_headless = cli.headless;
     LoadingState.no_load_thread = cli.no_threads;
 
@@ -835,18 +835,21 @@ fn runGame() !void {
         // clear the windo
         rendered_texture.bind(.@"2d");
 
+        const graphics_size = Graphics.getSize();
+
         // poor filtering needed
         zgl.texParameter(.@"2d", .mag_filter, .linear);
         zgl.texParameter(.@"2d", .min_filter, .linear);
         zgl.texParameter(.@"2d", .wrap_s, .clamp_to_edge);
         zgl.texParameter(.@"2d", .wrap_t, .clamp_to_edge);
+        zgl.textureImage2D(.@"2d", 0, .rgb8, @intFromFloat(graphics_size.w), @intFromFloat(graphics_size.h), .rgb, .unsigned_byte, null);
 
-        const graphics_size = Graphics.getSize();
-        zgl.textureImage2D(.@"2d", 0, .rgb, @intFromFloat(graphics_size.w), @intFromFloat(graphics_size.h), .rgb, .unsigned_byte, null);
+        zgl.Texture.invalid.bind(.@"2d");
 
         // create depth texture
         depth_render_buffer = zgl.genRenderbuffer();
-        depth_render_buffer.storage(.buffer, .depth_component, @intFromFloat(graphics_size.w), @intFromFloat(graphics_size.h));
+
+        depth_render_buffer.storage(.buffer, @fromBackingInt(0x88F0), @intFromFloat(graphics_size.w), @intFromFloat(graphics_size.h));
 
         framebuffer_name.renderbuffer(.buffer, .depth, .buffer, depth_render_buffer);
         framebuffer_name.texture(.buffer, .color0, rendered_texture, 0);
