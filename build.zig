@@ -1178,10 +1178,21 @@ pub fn build(b: *std.Build) !void {
     const itch_directory_step = b.addWriteFiles();
 
     const android_step = b.step("android", "Build an apk");
+    const android_run_step = b.step("android-run", "Build an apk");
 
     {
-        const android_directory_step = b.addWriteFiles();
-        _ = android_directory_step.addCopyFile(install_disk_image_path, "content/recovery.eee");
+        const android_assets_step = b.addWriteFiles();
+        const android_resources_step = b.addWriteFiles();
+
+        _ = android_assets_step.addCopyFile(install_disk_image_path, "content/recovery.eee");
+
+        _ = android_resources_step.addCopyFile(content_path.path(b, "android/strings.xml"), "values/strings.xml");
+
+        const resize_step = b.addSystemCommand(&.{"convert"});
+        resize_step.addFileArg(content_path.path(b, "images/icon.ico"));
+        resize_step.addArgs(&.{ "-filter", "Point", "-resize", "96x96" });
+        const resized = resize_step.addOutputFileArg("hdpi.png");
+        _ = android_resources_step.addCopyFile(resized, "mipmap-hdpi/ic_launcher.png");
 
         const sdk = android.Sdk.create(b, .{});
 
@@ -1192,11 +1203,11 @@ pub fn build(b: *std.Build) !void {
             .api_level = @fromBackingInt(ANDROID_API_LEVEL),
         });
         apk.setKeyStore(sdk.createKeyStore(.example));
-        apk.setAndroidManifest(b.path("content/android/AndroidManifest.xml"));
-        apk.addResourceDirectory(b.path("content/android/res"));
-        apk.addAssetDirectory(android_directory_step.getDirectory());
+        apk.setAndroidManifest(content_path.path(b, "android/AndroidManifest.xml"));
+        apk.addResourceDirectory(android_resources_step.getDirectory());
+        apk.addAssetDirectory(android_assets_step.getDirectory());
         apk.addJavaSourceFiles(.{
-            .root = b.path("content/android"),
+            .root = b.path("src/android"),
             .files = &.{
                 "SandEEEActivity.java",
                 "SandEEESurfaceView.java",
@@ -1252,6 +1263,14 @@ pub fn build(b: *std.Build) !void {
         install_apk.dest_rel_path = "SandEEE.apk";
         install_apk.dir = .{ .custom = "pub/android" };
         android_step.dependOn(&install_apk.step);
+
+        const deploy_apk = b.addSystemCommand(&.{ "adb", "install" });
+        deploy_apk.addFileArg(install_apk.source);
+
+        const run_apk = b.addSystemCommand(&.{ "adb", "shell", "am", "start", "-n", "com.prestosilver.sandeee/com.prestosilver.sandeee.SandEEEActivity" });
+        run_apk.step.dependOn(&deploy_apk.step);
+
+        android_run_step.dependOn(&run_apk.step);
     }
 
     {
