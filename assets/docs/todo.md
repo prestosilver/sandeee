@@ -35,6 +35,7 @@ These are fixes for behaviours that are implemented wrong.
 - [ ] Notification text can cut off
 - [ ] _*_meta files should not copy to disk on install
 - [ ] Game logs in headless mode.
+- [ ] Web does not load on Android
 - [ ] Web threads crash on windows
   - [X] Fix on windows
   - [ ] Add tests
@@ -54,7 +55,7 @@ These are tasks that dont fix existing behaviour, but improve accessibility for 
 - [X] Auto fix capitalization in changelog gen
 - [X] Crash on settings reload, need reinit hashmap
 - [ ] Remove pseudo files
-  - [ ] Add new syscalls
+  - [X] Add new syscalls
   - [ ] Copy old system behaviour to new
   - [ ] Remove old system
   - [ ] Fix broken libs
@@ -103,6 +104,7 @@ These are tasks that only affect the codebase.
 - [X] Reorganize shaders
 - [X] Zig 0.17
 - [X] Get compile working on windows for streamlined testing
+- [X] Switch to wio as a window library
 - [ ] Breakout UI for consistency!!!
   - [ ] ui namespace
     - [X] Basics
@@ -224,6 +226,11 @@ These are tasks that include adding new features to the game, or arent covered b
 - [ ] Figure out music
   - [ ] Trevor?
 - [ ] Video file format
+- [ ] Android support
+  - [X] Android build target (problaby already been done, but hard)
+  - [X] Touch input
+  - [ ] Better keyboard 
+  - [ ] Bios controls
 
 ## Bad idea bin
 
@@ -241,17 +248,11 @@ This here is scope creep central, anti ideas if you may. They problaby should ne
 - Mascott
   - Crt monitor pixar lamp with cat memes
 - Make main state machine comptime polymorphic to avoid that layer of indirection.
-- Switch to wio as a window library
 - Give vms multi window support
 - changelog.html generation & link
 - Macos support
   - need a xcode license
   - Honestly, if the game does well and I somehow make enough money from it to afford this it wont be hard to add.
-- Android support
-  - Touch input
-  - Android build target (problaby already been done, but hard)
-  - Update google play dev account info (Problaby wont happen)
-  - This is the same deal as macos, if theres a demand and I can afford it Ill support it.
 - Mic input
   - Yeah would be nice since I have an audio file format
   - ~~Need a way to stream from a pseudofile, maybe change the length with write.~~
