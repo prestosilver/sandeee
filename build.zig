@@ -1188,11 +1188,19 @@ pub fn build(b: *std.Build) !void {
 
         _ = android_resources_step.addCopyFile(content_path.path(b, "android/strings.xml"), "values/strings.xml");
 
-        const resize_step = b.addSystemCommand(&.{"convert"});
-        resize_step.addFileArg(content_path.path(b, "images/icon.ico"));
-        resize_step.addArgs(&.{ "-filter", "Point", "-resize", "96x96" });
-        const resized = resize_step.addOutputFileArg("hdpi.png");
-        _ = android_resources_step.addCopyFile(resized, "mipmap-hdpi/ic_launcher.png");
+        const resize_fg_step = b.addSystemCommand(&.{"convert"});
+        resize_fg_step.addFileArg(content_path.path(b, "images/icon.ico"));
+        resize_fg_step.addArgs(&.{ "-filter", "Point", "-resize", "212x212", "-alpha", "set", "-bordercolor", "none", "-border", "150" });
+        const resized_fg = resize_fg_step.addOutputFileArg("fg.png");
+
+        const resize_bg_step = b.addSystemCommand(&.{"convert"});
+        resize_bg_step.addFileArg(content_path.path(b, "images/icon.ico"));
+        resize_bg_step.addArgs(&.{ "-filter", "Point", "-resize", "512x512" });
+        const resized_bg = resize_bg_step.addOutputFileArg("bg.png");
+
+        _ = android_resources_step.addCopyFile(resized_fg, "drawable/ic_launcher_foreground.png");
+        _ = android_resources_step.addCopyFile(resized_bg, "drawable/ic_launcher_background.png");
+        _ = android_resources_step.addCopyFile(content_path.path(b, "android/ic_launcher.xml"), "mipmap-anydpi-v26/ic_launcher.xml");
 
         const sdk = android.Sdk.create(b, .{});
 
