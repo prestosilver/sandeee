@@ -16,11 +16,11 @@ const Config = system.Config;
 
 const Self = @This();
 
+name: []const u8,
 data: union(enum) {
     path: []const u8,
-    mem: []const u8,
+    data: []const u8,
 },
-name: []const u8,
 
 pub fn load(self: *const Self) loaders.Loader.LoaderError!void {
     switch (self.data) {
@@ -30,14 +30,14 @@ pub fn load(self: *const Self) loaders.Loader.LoaderError!void {
             Graphics.lock();
             defer Graphics.unlock();
 
-            const output: Font = try .init(path);
+            const output: Font = try .loadFile(path);
             try FontManager.put(self.name, output);
         },
-        .mem => |m| {
+        .data => |m| {
             Graphics.lock();
             defer Graphics.unlock();
 
-            const output: Font = try .initMem(m);
+            const output: Font = try .loadMem(m);
             try FontManager.put(self.name, output);
         },
     }

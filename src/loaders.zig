@@ -1,5 +1,6 @@
 pub const Loader = @import("loaders/Loader.zig");
 pub const Unloader = Loader.Unloader;
+pub const DataSource = @import("loaders/DataSource.zig").DataSource;
 
 pub const ResourceManager = @import("loaders/ResourceManager.zig").ResourceManager;
 pub const Mail = @import("loaders/Mail.zig");

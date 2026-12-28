@@ -44,11 +44,11 @@ pub const Char = struct {
     size: Size,
 };
 
-pub fn init(path: []const u8) !Font {
+pub fn loadFile(path: []const u8) !Font {
     const folder = try files.FolderLink.resolve(.root);
     const file = try folder.getFile(path);
 
-    return initMem(try file.read(null));
+    return loadMem(try file.read(null));
 }
 
 pub fn deinit(self: *Font) void {
@@ -57,7 +57,7 @@ pub fn deinit(self: *Font) void {
     self.tex.deinit();
 }
 
-pub fn initMem(data: []const u8) !Font {
+pub fn loadMem(data: []const u8) !Font {
     if (!std.mem.eql(u8, data[0..4], "efnt")) return error.BadFile;
 
     const char_width: usize = @intCast(data[4]);

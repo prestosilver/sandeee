@@ -6,6 +6,8 @@ const system = @import("../system.zig");
 
 const Config = system.Config;
 
+const DataSource = loaders.DataSource;
+
 const Texture = util.Texture;
 const Shader = util.Shader;
 
@@ -16,51 +18,18 @@ const log = util.log;
 const Self = @This();
 
 name: []const u8,
-data: union(enum) {
-    path: []const u8,
-    data: []const u8,
-},
+data: DataSource,
 
 pub fn load(self: *const Self) loaders.Loader.LoaderError!void {
-    var loaded_tex = Texture.init();
-
-    switch (self.data) {
-        .path => |in_path| {
-            const path = Config.get(in_path) orelse
-                in_path;
-
-            if (loaded_tex.loadFile(path)) {
-                try loaded_tex.upload();
-            } else |err| {
-                log.err("Could not load {s} texture {s}, {s}", .{ self.name, in_path, @errorName(err) });
-            }
-        },
-        .data => |mem| {
-            if (loaded_tex.loadMem(mem)) {
-                try loaded_tex.upload();
-            } else |err| {
-                log.err("Could not load {s} texture from memory, {s}", .{ self.name, @errorName(err) });
-            }
-        },
-    }
-    try TextureManager.put(self.name, loaded_tex);
+    TextureManager.load(self.name, self.data) catch |err| {
+        std.log.err("failed to load {f}, {s}", .{ self, @errorName(err) });
+    };
 }
 
 pub fn unload(self: *const Self) void {
-    Graphics.lock();
-    defer Graphics.unlock();
-
     TextureManager.remove(self.name);
 }
 
 pub fn format(self: Self, writer: anytype) !void {
-    switch (self.data) {
-        .path => {
-            try writer.print("texture '{s}'", .{self.name});
-        },
-
-        .data => {
-            try writer.print("texture '{s}' from memory", .{self.name});
-        },
-    }
+    try writer.print("texture '{s}' from {f}", .{ self.name, self.data });
 }

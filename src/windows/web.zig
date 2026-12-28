@@ -773,7 +773,7 @@ pub const WebData = struct {
 
                 if (std.mem.startsWith(u8, line, "[") and std.mem.endsWith(u8, line, "]")) {
                     if (self.add_imgs) {
-                        try TextureManager.putMem(&texid, @embedFile("error.eia"));
+                        try TextureManager.load(&texid, .{ .memory = @embedFile("error.eia") });
 
                         TextureManager.get(&texid).?.size =
                             TextureManager.get(&texid).?.size.div(4);

@@ -34,6 +34,7 @@ const LogoutState = states.Logout;
 // utilities
 const TextureManager = util.TextureManager;
 const ShaderManager = util.ShaderManager;
+const SoundManager = util.SoundManager;
 const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const Graphics = util.Graphics;
@@ -126,6 +127,7 @@ const BIOS_FONT_DATA: []const u8 = @embedFile("bios.eff");
 
 const BLIP_SOUND_DATA = @embedFile("bios-blip.era");
 const SELECT_SOUND_DATA = @embedFile("bios-select.era");
+const BACKGROUND_SOUND_DATA = @embedFile("bg.era");
 
 const SHADER_FILES = [2]Shader.ShaderFile{
     Shader.ShaderFile{ .contents = FRAG_SHADER, .kind = .fragment },
@@ -167,10 +169,6 @@ var disk: ?[]u8 = null;
 
 // wallpaper stuff
 var wallpaper: Wall = undefined;
-
-// sounds
-var message_sound: Audio.Sound = .{};
-var logout_sound: Audio.Sound = .{};
 
 // for panic
 var error_message: []const u8 = "Error: Unknown Error";
@@ -319,7 +317,7 @@ fn mouseScroll(event: input_events.EventMouseScroll) !void {
 }
 
 fn notificationSend(_: system_events.EventNotificationSend) !void {
-    try message_sound.play();
+    try SoundManager.get("message").?.play();
 }
 
 fn settingSet(event: system_events.EventSettingSet) !void {
@@ -665,6 +663,8 @@ fn runGame() !void {
         .real_fullscreen = fullscreen_mode == .real,
     });
 
+    var audio_loader: Loader = try .init(loaders.Audio{});
+
     var texture_manager_loader: Loader = try .init(loaders.ResourceManager(Texture){});
     try texture_manager_loader.require(&graphics_loader);
 
@@ -674,21 +674,26 @@ fn runGame() !void {
     var shader_manager_loader: Loader = try .init(loaders.ResourceManager(Shader){});
     try shader_manager_loader.require(&graphics_loader);
 
-    var blip_sound: Audio.Sound = undefined;
-    var select_sound: Audio.Sound = undefined;
+    var sound_manager_loader: Loader = try .init(loaders.ResourceManager(Audio.Sound){});
+    try sound_manager_loader.require(&audio_loader);
 
-    var audio_loader: Loader = try .init(loaders.Audio{});
     var blip_sound_loader: Loader = try .init(loaders.Sound{
-        .data = .{ .mem = BLIP_SOUND_DATA },
-        .output = &blip_sound,
+        .name = "blip",
+        .data = .{ .memory = BLIP_SOUND_DATA },
     });
-    try blip_sound_loader.require(&audio_loader);
+    try blip_sound_loader.require(&sound_manager_loader);
 
     var select_sound_loader: Loader = try .init(loaders.Sound{
-        .data = .{ .mem = SELECT_SOUND_DATA },
-        .output = &select_sound,
+        .data = .{ .memory = SELECT_SOUND_DATA },
+        .name = "select",
     });
-    try select_sound_loader.require(&audio_loader);
+    try select_sound_loader.require(&sound_manager_loader);
+
+    var background_sound_loader: Loader = try .init(loaders.Sound{
+        .data = .{ .memory = BACKGROUND_SOUND_DATA },
+        .name = "bg",
+    });
+    try background_sound_loader.require(&sound_manager_loader);
 
     var sound_loader: Loader = try .init(loaders.Group{
         .sleep = .fromMilliseconds(0),
@@ -696,6 +701,7 @@ fn runGame() !void {
     });
     try sound_loader.require(&blip_sound_loader);
     try sound_loader.require(&select_sound_loader);
+    try sound_loader.require(&background_sound_loader);
 
     // create the loaders queue
     var base_shader_loader: Loader = try .init(loaders.Shader{
@@ -733,37 +739,37 @@ fn runGame() !void {
 
     // textures
     var bios_image_loader: Loader = try .init(loaders.Texture{
-        .data = .{ .data = BIOS_IMAGE },
+        .data = .{ .memory = BIOS_IMAGE },
         .name = "bios",
     });
     try bios_image_loader.require(&texture_manager_loader);
 
     var logo_image_loader: Loader = try .init(loaders.Texture{
-        .data = .{ .data = LOGO_IMAGE },
+        .data = .{ .memory = LOGO_IMAGE },
         .name = "logo",
     });
     try logo_image_loader.require(&texture_manager_loader);
 
     var load_image_loader: Loader = try .init(loaders.Texture{
-        .data = .{ .data = LOAD_IMAGE },
+        .data = .{ .memory = LOAD_IMAGE },
         .name = "load",
     });
     try load_image_loader.require(&texture_manager_loader);
 
     var sad_image_loader: Loader = try .init(loaders.Texture{
-        .data = .{ .data = SAD_IMAGE },
+        .data = .{ .memory = SAD_IMAGE },
         .name = "sad",
     });
     try sad_image_loader.require(&texture_manager_loader);
 
     var error_image_loader: Loader = try .init(loaders.Texture{
-        .data = .{ .data = ERROR_IMAGE },
+        .data = .{ .memory = ERROR_IMAGE },
         .name = "error",
     });
     try error_image_loader.require(&texture_manager_loader);
 
     var white_image_loader: Loader = try .init(loaders.Texture{
-        .data = .{ .data = &WHITE_IMAGE },
+        .data = .{ .memory = &WHITE_IMAGE },
         .name = "white",
     });
     try white_image_loader.require(&texture_manager_loader);
@@ -781,7 +787,7 @@ fn runGame() !void {
 
     // fonts
     var font_loader: Loader = try .init(loaders.Font{
-        .data = .{ .mem = BIOS_FONT_DATA },
+        .data = .{ .data = BIOS_FONT_DATA },
         .name = "bios",
     });
     try font_loader.require(&graphics_loader);
@@ -799,6 +805,13 @@ fn runGame() !void {
     var prog: f32 = 0;
     var unloader = try loader.load(&prog, 0.0, 1.0);
     defer unloader.run();
+
+    {
+        const bg_sound = SoundManager.get("bg").?;
+        bg_sound.setLooping(true);
+        bg_sound.setVolume(0.25);
+        try bg_sound.play();
+    }
 
     // start setup states
     Graphics.lock();
@@ -864,8 +877,6 @@ fn runGame() !void {
     // disks state
     var gs_disks = DiskState{
         .disk = &disk,
-        .blip_sound = &blip_sound,
-        .select_sound = &select_sound,
         .logo_sprite = .atlas("bios", .{
             .source = .{ .w = 1, .h = 1 },
             .size = .{ .w = 168, .h = 84 },
@@ -874,8 +885,6 @@ fn runGame() !void {
 
     // loading state
     var gs_loading = LoadingState{
-        .logout_sound = &logout_sound,
-        .message_sound = &message_sound,
         .logo_sprite = .atlas("logo", .{
             .source = .{ .w = 1, .h = 1 },
             .size = .{ .w = 320, .h = 64 },
@@ -931,7 +940,6 @@ fn runGame() !void {
 
     // install state
     var gs_install = InstallState{
-        .select_sound = &select_sound,
         .load_sprite = .atlas("white", .{
             .source = .{ .w = 1, .h = 1 },
             .size = .{ .w = 20, .h = 32 },
@@ -940,15 +948,11 @@ fn runGame() !void {
 
     // logout state
     var gs_logout = LogoutState{
-        .logout_sound = &logout_sound,
         .wallpaper = &wallpaper,
     };
 
     // recovery state
-    var gsRecovery = RecoveryState{
-        .blip_sound = &blip_sound,
-        .select_sound = &select_sound,
-    };
+    var gsRecovery = RecoveryState{};
 
     // add input management event handlers
     events.EventManager.event_display_resize.attach(displayResize);
@@ -1051,8 +1055,14 @@ fn runGame() !void {
 
             switch (event) {
                 .close => break :main_loop,
-                .visible => hidden = false,
-                .hidden => hidden = true,
+                .visible => {
+                    try Audio.setHidden(false);
+                    hidden = false;
+                },
+                .hidden => {
+                    try Audio.setHidden(true);
+                    hidden = true;
+                },
                 else => {},
             }
         }

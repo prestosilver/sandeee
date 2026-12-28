@@ -1,9 +1,12 @@
 const std = @import("std");
 
 const util = @import("../util.zig");
+const loaders = @import("../loaders.zig");
 
 const allocator = util.allocator;
 const log = util.log;
+
+const DataSource = loaders.DataSource;
 
 pub fn ResourceManager(comptime T: type) type {
     return struct {
@@ -11,11 +14,18 @@ pub fn ResourceManager(comptime T: type) type {
 
         const Map = std.StringHashMap(*T);
 
+        pub const T_NAME = blk: {
+            const name = @typeName(T);
+            const last_period = if (std.mem.findLast(u8, name, ".")) |idx| idx + 1 else 0;
+
+            break :blk name[last_period..];
+        };
+
         var lock: std.Io.Mutex = .init;
         var resources: Map = .init(allocator);
 
         pub fn deinit() void {
-            lock.lock(util.io) catch @panic(@typeName(T) ++ "Manager lock failed");
+            lock.lock(util.io) catch @panic(T_NAME ++ "Manager lock failed");
             defer lock.unlock(util.io);
 
             var iter = resources.iterator();
@@ -32,7 +42,7 @@ pub fn ResourceManager(comptime T: type) type {
         }
 
         pub fn remove(name: []const u8) void {
-            lock.lock(util.io) catch @panic(@typeName(T) ++ "Manager lock failed");
+            lock.lock(util.io) catch @panic(T_NAME ++ "Manager lock failed");
             defer lock.unlock(util.io);
 
             if (resources.fetchRemove(name)) |val| {
@@ -43,7 +53,7 @@ pub fn ResourceManager(comptime T: type) type {
         }
 
         pub fn put(name: []const u8, resource: T) !void {
-            lock.lock(util.io) catch @panic(@typeName(T) ++ "Manager lock failed");
+            lock.lock(util.io) catch @panic(T_NAME ++ "Manager lock failed");
             defer lock.unlock(util.io);
 
             if (resources.fetchRemove(name)) |val| {
@@ -58,34 +68,24 @@ pub fn ResourceManager(comptime T: type) type {
 
             try resources.put(new, adds);
 
-            log.debug("New {s} '{f}'", .{ @typeName(T), std.ascii.hexEscape(name, .upper) });
+            log.debug("New {s} '{f}'", .{ T_NAME, std.ascii.hexEscape(name, .upper) });
         }
 
-        pub fn putMem(name: []const u8, data: []const u8) !void {
-            lock.lock(util.io) catch @panic(@typeName(T) ++ "Manager lock failed");
-            defer lock.unlock(util.io);
+        pub fn load(name: []const u8, data: DataSource) !void {
+            const bytes = try data.getBytes();
 
-            if (resources.fetchRemove(name)) |val| {
-                allocator.free(val.key);
-                val.value.deinit();
-                allocator.destroy(val.value);
-            }
+            var adds = T.init();
+            try adds.loadMem(bytes);
+            try adds.upload();
 
-            const new = try allocator.dupe(u8, name);
-            const adds = try allocator.create(T);
-            adds.* = T.init();
-
-            try adds.*.loadMem(data);
-            try adds.*.upload();
-
-            try resources.put(new, adds);
+            try Self.put(name, adds);
         }
 
         pub fn get(name: []const u8) ?*T {
             if (std.mem.eql(u8, name, ""))
                 return null;
 
-            lock.lock(util.io) catch @panic(@typeName(T) ++ "Manager lock failed");
+            lock.lock(util.io) catch @panic(T_NAME ++ "Manager lock failed");
             defer lock.unlock(util.io);
 
             return resources.get(name);

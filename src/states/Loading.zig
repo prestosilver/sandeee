@@ -21,6 +21,7 @@ const Vec3 = math.Vec3;
 const Sprite = drawers.Sprite;
 
 const ShaderManager = util.ShaderManager;
+const SoundManager = util.SoundManager;
 const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const Texture = util.Texture;
@@ -63,9 +64,6 @@ const LOAD_WAIT = if (builtin.mode == .debug) 0.0 else 1.0;
 const FADE_STEPS = 23;
 
 const mail_path: []const u8 = strings.MAIL_PATH;
-const login_sound_path: []const u8 = "login_sound_path";
-const logout_sound_path: []const u8 = "logout_sound_path";
-const message_sound_path: []const u8 = "message_sound_path";
 const settings_path: []const u8 = strings.SETTINGS_PATH;
 const font_path: []const u8 = "system_font";
 
@@ -73,12 +71,9 @@ pub var no_load_thread: bool = false;
 
 wait: f32 = LOAD_WAIT,
 load_progress: f32 = 0,
-login_sound: Audio.Sound = undefined,
 load_done: std.atomic.Value(bool) = undefined,
 anim_done: std.atomic.Value(bool) = undefined,
 load_error: ?[]const u8 = null,
-logout_sound: *Audio.Sound,
-message_sound: *Audio.Sound,
 
 logo_sprite: Sprite,
 load_sprite: Sprite,
@@ -91,10 +86,6 @@ fn loadThread(in_self: *GSLoading, load_error: *?[]const u8) void {
 
     return struct {
         fn load(self: *GSLoading) !void {
-            var loader: Loader = try .init(loaders.Group{
-                .name = "game data",
-            });
-
             // files
             var files: Loader = try .init(loaders.Files{
                 .disk = self.disk.*.?,
@@ -104,11 +95,7 @@ fn loadThread(in_self: *GSLoading, load_error: *?[]const u8) void {
             var settings: Loader = try .init(loaders.Settings{
                 .path = settings_path,
             });
-
             try settings.require(&files);
-
-            try loader.require(&files);
-            try loader.require(&settings);
 
             var textures: Loader = try .init(loaders.Group{
                 .name = "Textures",
@@ -118,53 +105,52 @@ fn loadThread(in_self: *GSLoading, load_error: *?[]const u8) void {
             inline for (TEXTURE_NAMES, 0..) |texture_entry, i| {
                 texture_loaders[i] = try .init(loaders.Texture{
                     .name = texture_entry[1],
-                    .data = .{ .path = texture_entry[0] },
+                    .data = .{ .setting = .{ .name = texture_entry[0] } },
                 });
 
                 try textures.require(&texture_loaders[i]);
+                try texture_loaders[i].require(&settings);
             }
 
-            try textures.require(&settings);
-            try loader.require(&textures);
-
-            var face: Loader = try .init(loaders.Font{
-                .data = .{
-                    .path = font_path,
-                },
+            var main_font_load: Loader = try .init(loaders.Font{
+                .data = .{ .path = font_path },
                 .name = "main",
             });
+            try main_font_load.require(&settings);
 
-            try face.require(&settings);
-            try loader.require(&face);
+            var fonts: Loader = try .init(loaders.Group{ .name = "Sounds" });
+            try fonts.require(&main_font_load);
 
             //// sounds
-            var sounds: Loader = try .init(loaders.Group{
-                .name = "Sounds",
-            });
 
             var login_sound_load: Loader = try .init(loaders.Sound{
-                .data = .{ .path = login_sound_path },
-                .output = &self.login_sound,
+                .data = .{ .setting = .{ .name = "login_sound_path" } },
+                .name = "login",
             });
-
-            try sounds.require(&login_sound_load);
+            try login_sound_load.require(&settings);
 
             var logout_sound_load: Loader = try .init(loaders.Sound{
-                .data = .{ .path = logout_sound_path },
-                .output = self.logout_sound,
+                .data = .{ .setting = .{ .name = "logout_sound_path" } },
+                .name = "logout",
             });
-
             try logout_sound_load.require(&settings);
-            try sounds.require(&logout_sound_load);
 
             var message_sound_load: Loader = try .init(loaders.Sound{
-                .data = .{ .path = message_sound_path },
-                .output = self.message_sound,
+                .data = .{ .setting = .{ .name = "message_sound_path" } },
+                .name = "message",
             });
+            try message_sound_load.require(&settings);
 
+            var sounds: Loader = try .init(loaders.Group{ .name = "Sounds" });
+            try sounds.require(&login_sound_load);
+            try sounds.require(&logout_sound_load);
             try sounds.require(&message_sound_load);
 
-            try sounds.require(&settings);
+            var loader: Loader = try .init(loaders.Group{ .name = "game data" });
+            try loader.require(&fonts);
+            try loader.require(&files);
+            try loader.require(&settings);
+            try loader.require(&textures);
             try loader.require(&sounds);
 
             //// mail
@@ -225,7 +211,7 @@ pub fn update(self: *GSLoading, dt: f32) !void {
     try events.EventManager.event_state_change.send(.{ .target_state = .windowed });
 
     // play login sound
-    try self.login_sound.play();
+    try SoundManager.get("login").?.play();
 }
 
 pub fn draw(self: *GSLoading, size: Size) !void {

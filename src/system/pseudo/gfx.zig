@@ -45,7 +45,7 @@ pub const new = struct {
             try TextureManager.put(result, Texture.init());
         }
 
-        texture_idx = texture_idx +% 1;
+        texture_idx +%= 1;
 
         return result;
     }

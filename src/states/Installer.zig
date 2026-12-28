@@ -14,6 +14,7 @@ const math = @import("../math.zig");
 const Sprite = drawers.Sprite;
 
 const ShaderManager = util.ShaderManager;
+const SoundManager = util.SoundManager;
 const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const Shader = util.Shader;
@@ -50,7 +51,6 @@ const SETTINGS = [_][3][]const u8{
 const MAX_VALUE_LEN = 16;
 
 load_sprite: Sprite,
-select_sound: *Audio.Sound,
 
 setting_values: [SETTINGS.len]std.ArrayList(u8) = undefined,
 setting_buffers: [SETTINGS.len][MAX_VALUE_LEN]u8 = undefined,
@@ -260,6 +260,9 @@ pub fn removeChar(self: *GSInstaller) !void {
 
 pub fn keypress(self: *GSInstaller, keycode: wio.Key, _: wio.Modifiers, down: bool) !void {
     if (!down) return;
+
+    const select_sound = SoundManager.get("select").?;
+
     switch (keycode) {
         .backspace => {
             try self.removeChar();
@@ -267,7 +270,7 @@ pub fn keypress(self: *GSInstaller, keycode: wio.Key, _: wio.Modifiers, down: bo
         .enter => {
             switch (self.status) {
                 .naming => {
-                    try self.select_sound.play();
+                    try select_sound.play();
 
                     if (self.disk_name.items.len == 0) return;
                     if (std.mem.containsAtLeast(u8, self.disk_name.items, 1, ".")) {
@@ -279,7 +282,7 @@ pub fn keypress(self: *GSInstaller, keycode: wio.Key, _: wio.Modifiers, down: bo
                     self.status = .settings;
                 },
                 .settings => {
-                    try self.select_sound.play();
+                    try select_sound.play();
 
                     if (self.setting_values[self.setting_id].items.len == 0) {
                         self.setting_values[self.setting_id].appendSliceAssumeCapacity(SETTINGS[self.setting_id][2]);

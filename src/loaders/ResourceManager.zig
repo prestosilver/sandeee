@@ -20,7 +20,7 @@ pub fn ResourceManager(comptime T: type) type {
         }
 
         pub fn format(_: Self, writer: anytype) !void {
-            try writer.print("{s} manager", .{@typeName(T)});
+            try writer.print("{s} manager", .{util.ResourceManager(T).T_NAME});
         }
     };
 }

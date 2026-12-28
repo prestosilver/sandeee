@@ -12,6 +12,7 @@ const math = @import("../math.zig");
 
 const Sprite = drawers.Sprite;
 
+const SoundManager = util.SoundManager;
 const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const DiskSorter = util.DiskSorter;
@@ -39,9 +40,6 @@ const RecoveryChoice = struct {
     name: []const u8,
     disk: []const u8 = "",
 };
-
-blip_sound: *Audio.Sound,
-select_sound: *Audio.Sound,
 
 sel: usize = 0,
 disks: std.ArrayList([]const u8) = .empty,
@@ -267,6 +265,9 @@ pub fn draw(self: *GSRecovery, _: Size) !void {
 pub fn keypress(self: *GSRecovery, key: wio.Key, _: wio.Modifiers, down: bool) !void {
     if (!down) return;
 
+    const select_sound = SoundManager.get("select").?;
+    const blip_sound = SoundManager.get("select").?;
+
     switch (key) {
         .escape => {
             if (self.confirm_sel != null)
@@ -296,39 +297,38 @@ pub fn keypress(self: *GSRecovery, key: wio.Key, _: wio.Modifiers, down: bool) !
 
                             if (self.disks.items.len == 1) {
                                 try events.EventManager.event_state_change.send(.{ .target_state = .disks });
-                                try self.select_sound.play();
                             }
 
                             return;
                         } else if (sub_sel < self.recovery_choices.items.len - 2) {
                             try files.Folder.recoverDisk(self.disks.items[self.sel][2..], self.recovery_choices.items[sub_sel].disk, false);
                             self.status = "Reinstalled";
-                            try self.select_sound.play();
+                            try select_sound.play();
                         }
                     }
 
                     self.confirm_sel = null;
 
-                    try self.select_sound.play();
+                    try select_sound.play();
 
                     self.sub_sel = 0;
                     self.sel = 0;
 
                     return;
                 } else if (sub_sel == self.recovery_choices.items.len - 1) {
-                    try self.select_sound.play();
+                    try select_sound.play();
                     self.sub_sel = null;
                 } else {
-                    try self.select_sound.play();
+                    try select_sound.play();
                     self.confirm_sel = true;
                 }
             } else if (self.sel == self.disks.items.len - 1) {
                 try events.EventManager.event_state_change.send(.{ .target_state = .disks });
-                try self.select_sound.play();
+                try select_sound.play();
             } else {
                 self.sub_sel = 0;
 
-                try self.select_sound.play();
+                try select_sound.play();
             }
         },
         .down => {
@@ -337,11 +337,11 @@ pub fn keypress(self: *GSRecovery, key: wio.Key, _: wio.Modifiers, down: bool) !
             } else if (self.sub_sel) |*sub_sel| {
                 if (sub_sel.* < self.recovery_choices.items.len - 1) {
                     sub_sel.* += 1;
-                    try self.blip_sound.play();
+                    try blip_sound.play();
                 }
             } else if (self.sel < self.disks.items.len - 1) {
                 self.sel += 1;
-                try self.blip_sound.play();
+                try blip_sound.play();
             }
         },
         .up => {
@@ -350,11 +350,11 @@ pub fn keypress(self: *GSRecovery, key: wio.Key, _: wio.Modifiers, down: bool) !
             } else if (self.sub_sel) |*sub_sel| {
                 if (sub_sel.* != 0) {
                     sub_sel.* -= 1;
-                    try self.blip_sound.play();
+                    try blip_sound.play();
                 }
             } else if (self.sel != 0) {
                 self.sel -= 1;
-                try self.blip_sound.play();
+                try blip_sound.play();
             }
         },
         else => {
@@ -363,12 +363,12 @@ pub fn keypress(self: *GSRecovery, key: wio.Key, _: wio.Modifiers, down: bool) !
                 if (self.sub_sel) |_| {
                     self.sub_sel = null;
 
-                    try self.select_sound.play();
+                    try select_sound.play();
                     return;
                 }
 
                 try events.EventManager.event_state_change.send(.{ .target_state = .disks });
-                try self.select_sound.play();
+                try select_sound.play();
             } else if (self.sub_sel) |sub_sel| {
                 _ = sub_sel;
                 switch (std.ascii.toUpper(name[0])) {
@@ -387,12 +387,12 @@ pub fn keypress(self: *GSRecovery, key: wio.Key, _: wio.Modifiers, down: bool) !
 
                         if (self.disks.items.len == 1) {
                             try events.EventManager.event_state_change.send(.{ .target_state = .disks });
-                            try self.select_sound.play();
+                            try select_sound.play();
 
                             return;
                         }
 
-                        try self.select_sound.play();
+                        try select_sound.play();
                     },
                     else => {},
                 }
@@ -402,7 +402,7 @@ pub fn keypress(self: *GSRecovery, key: wio.Key, _: wio.Modifiers, down: bool) !
                         self.sel = idx;
                         self.sub_sel = 0;
 
-                        try self.select_sound.play();
+                        try select_sound.play();
                     }
                 }
             }

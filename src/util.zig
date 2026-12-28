@@ -26,6 +26,7 @@ pub const meta = @import("util/meta.zig");
 pub const log = @import("util/log.zig").log;
 pub const TextureManager = ResourceManager(Texture);
 pub const ShaderManager = ResourceManager(Shader);
+pub const SoundManager = ResourceManager(Audio.Sound);
 pub const FontManager = ResourceManager(Font);
 pub const SpriteBatch = @import("util/SpriteBatch.zig");
 pub const DiskSorter = @import("util/DiskSorter.zig");

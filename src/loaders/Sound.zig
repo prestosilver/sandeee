@@ -4,6 +4,9 @@ const loaders = @import("../loaders.zig");
 const util = @import("../util.zig");
 const system = @import("../system.zig");
 
+const DataSource = loaders.DataSource;
+
+const SoundManager = util.SoundManager;
 const Audio = util.Audio;
 const allocator = util.allocator;
 const log = util.log;
@@ -11,45 +14,21 @@ const log = util.log;
 const Config = system.Config;
 const files = system.files;
 
-data: union(enum) {
-    path: []const u8,
-    mem: []const u8,
-},
-output: *Audio.Sound,
+name: []const u8,
+data: DataSource,
 
 const Self = @This();
 
 pub fn load(self: *const Self) loaders.Loader.LoaderError!void {
-    switch (self.data) {
-        .path => |config_path| {
-            const path = Config.get(config_path) orelse config_path;
-
-            const root = try files.FolderLink.resolve(.root);
-            self.output.* = try Audio.Sound.init(try (try root.getFile(path)).read(null));
-
-            log.debug("Loaded sound {s}", .{path});
-        },
-        .mem => |data| {
-            self.output.* = try Audio.Sound.init(data);
-
-            log.debug("Loaded sound {} bytes", .{data.len});
-        },
-    }
+    SoundManager.load(self.name, self.data) catch |err| {
+        std.log.err("failed to load {f}, {s}", .{ self, @errorName(err) });
+    };
 }
 
 pub fn unload(self: *const Self) void {
-    self.output.deinit();
+    SoundManager.remove(self.name);
 }
 
 pub fn format(self: Self, writer: anytype) !void {
-    switch (self.data) {
-        .path => |config_path| {
-            const path = Config.get(config_path) orelse config_path;
-            try writer.print("sound '{s}'", .{path});
-        },
-
-        .mem => |data| {
-            try writer.print("sound '{} bytes'", .{data.len});
-        },
-    }
+    try writer.print("sound '{s}' from {f}", .{ self.name, self.data });
 }

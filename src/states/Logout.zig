@@ -14,6 +14,7 @@ const Sprite = drawers.Sprite;
 const Wall = drawers.Wall;
 
 const ShaderManager = util.ShaderManager;
+const SoundManager = util.SoundManager;
 const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const Graphics = util.Graphics;
@@ -41,14 +42,13 @@ pub var target_file: []const u8 = "";
 const GSLogout = @This();
 
 wallpaper: *Wall,
-logout_sound: *Audio.Sound,
 
 time: f32 = 0,
 
 pub var unloader: ?Unloader = null;
 
 pub fn setup(self: *GSLogout) !void {
-    try self.logout_sound.play();
+    try SoundManager.get("logout").?.play();
     try Vm.Manager.logout();
     self.time = 3;
 

@@ -24,6 +24,7 @@ const Sprite = drawers.Sprite;
 const files = system.files;
 
 const ShaderManager = util.ShaderManager;
+const SoundManager = util.SoundManager;
 const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
 const DiskSorter = util.DiskSorter;
@@ -54,8 +55,6 @@ pub var autorecover_disk: ?[]const u8 = null;
 
 logo_sprite: Sprite,
 disk: *?[]u8,
-blip_sound: *Audio.Sound,
-select_sound: *Audio.Sound,
 
 remaining: f32 = 10,
 sel: usize = 0,
@@ -129,8 +128,10 @@ pub fn update(self: *GSDisks, dt: f32) !void {
 
     if (self.auto) self.remaining -= dt;
 
+    const select_sound = SoundManager.get("blip").?;
+
     if (self.remaining <= 0) {
-        try self.select_sound.play();
+        try select_sound.play();
         self.disk.* = null;
 
         if (self.disks.items.len > 2) {
@@ -216,6 +217,8 @@ pub fn draw(self: *GSDisks, _: Size) !void {
 pub fn keypress(self: *GSDisks, key: wio.Key, _: wio.Modifiers, down: bool) !void {
     if (!down) return;
 
+    const blip_sound = SoundManager.get("blip").?;
+
     self.auto = false;
     switch (key) {
         .enter => {
@@ -227,7 +230,7 @@ pub fn keypress(self: *GSDisks, key: wio.Key, _: wio.Modifiers, down: bool) !voi
                     self.start += 1;
                 }
                 self.sel += 1;
-                try self.blip_sound.play();
+                try blip_sound.play();
             }
         },
         .up => {
@@ -238,7 +241,7 @@ pub fn keypress(self: *GSDisks, key: wio.Key, _: wio.Modifiers, down: bool) !voi
                 }
 
                 self.sel -= 1;
-                try self.blip_sound.play();
+                try blip_sound.play();
             }
         },
         else => {

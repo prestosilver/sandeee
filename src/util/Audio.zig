@@ -3,6 +3,7 @@ const options = @import("options");
 const zaudio = @import("zaudio");
 
 const util = @import("../util.zig");
+const system = @import("../system.zig");
 const sandeee_data = @import("../data.zig");
 
 const no_audio = options.disable_audio;
@@ -11,24 +12,29 @@ const log = util.log;
 
 const allocator = util.allocator;
 
+const files = system.files;
+
 const sizes = sandeee_data.sizes;
 
 pub const Error = zaudio.Error;
 
 pub const Audio = @This();
 
-const background_sound = @embedFile("bg.era");
-
 var engine: *zaudio.Engine = undefined;
-var bg: Sound = undefined;
-var mute: bool = false;
+var muted: bool = false;
+var hidden: bool = false;
+var system_volume: f32 = 0;
 
 pub const Sound = struct {
     valid: bool = false,
     buffer: *zaudio.AudioBuffer = undefined,
     sound: *zaudio.Sound = undefined,
 
-    pub fn init(data: []const u8) Error!Sound {
+    pub fn init() Sound {
+        return .{};
+    }
+
+    pub fn loadMem(self: *Sound, data: []const u8) Error!void {
         if (no_audio) return undefined;
 
         const buf = try zaudio.AudioBuffer.create(.init(
@@ -39,11 +45,23 @@ pub const Sound = struct {
         ));
 
         const snd = try engine.createSoundFromDataSource(buf.asDataSourceMut(), .{}, null);
-        return .{
+        self.* = .{
             .valid = true,
             .buffer = buf,
             .sound = snd,
         };
+    }
+
+    pub fn upload(_: *Sound) !void {}
+
+    const LoadError = Audio.Error || files.FileError;
+
+    pub fn setLooping(self: *Sound, looping: bool) void {
+        self.sound.setLooping(looping);
+    }
+
+    pub fn setVolume(self: *Sound, volume: f32) void {
+        self.sound.setVolume(volume);
     }
 
     pub fn deinit(self: *Sound) void {
@@ -76,33 +94,34 @@ pub fn init() Error!void {
     engine = try zaudio.Engine.create(engine_config);
     errdefer engine.destroy();
 
-    bg = try Sound.init(background_sound);
-    bg.sound.setLooping(true);
-    bg.sound.setVolume(0.25);
-
-    try bg.play();
     try setVolume(0.5);
 }
 
 pub fn deinit() void {
     if (no_audio) return;
 
-    bg.sound.stop() catch {};
-    bg.deinit();
     engine.destroy();
     zaudio.deinit();
 }
 
 pub fn setVolume(volume: f32) Error!void {
-    if (!mute)
-        try engine.setVolume(volume);
+    system_volume = volume;
+    try updateVolume();
 }
 
-pub fn setMuted(muted: bool) Error!void {
-    mute = muted;
+pub fn setMuted(mute: bool) Error!void {
+    muted = mute;
+    try updateVolume();
+}
 
-    try engine.setVolume(if (muted)
-        0.0
+pub fn setHidden(hide: bool) Error!void {
+    hidden = hide;
+    try updateVolume();
+}
+
+fn updateVolume() Error!void {
+    if (muted or hidden)
+        try engine.setVolume(0.0)
     else
-        0.5);
+        try engine.setVolume(system_volume);
 }
