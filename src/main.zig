@@ -380,6 +380,8 @@ fn settingSet(event: system_events.EventSettingSet) !void {
             crt_shader.setInt("dither_enable", val);
 
             crt_enable = val == 1;
+        } else {
+            crt_enable = false;
         }
 
         return;
@@ -569,6 +571,7 @@ pub fn main(init: std.process.Init.Minimal) void {
     );
 
     is_crt = wio.backend_name != .android and !cli.no_crt;
+    crt_enable = is_crt;
     headless.is_headless = cli.headless;
     LoadingState.no_load_thread = cli.no_threads;
 
