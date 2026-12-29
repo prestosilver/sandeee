@@ -1215,8 +1215,14 @@ pub fn build(b: *std.Build) !void {
         resize_bg_step.addArgs(&.{ "-filter", "Point", "-resize", "512x512" });
         const resized_bg = resize_bg_step.addOutputFileArg("bg.png");
 
+        const resize_mono_step = b.addSystemCommand(&.{"convert"});
+        resize_mono_step.addFileArg(content_path.path(b, "images/android/monochrome.png"));
+        resize_mono_step.addArgs(&.{ "-filter", "Point", "-resize", "212x212", "-alpha", "set", "-bordercolor", "none", "-border", "150" });
+        const resized_mono = resize_mono_step.addOutputFileArg("monochrome.png");
+
         _ = android_resources_step.addCopyFile(resized_fg, "drawable/ic_launcher_foreground.png");
         _ = android_resources_step.addCopyFile(resized_bg, "drawable/ic_launcher_background.png");
+        _ = android_resources_step.addCopyFile(resized_mono, "drawable/ic_launcher_monochrome.png");
         _ = android_resources_step.addCopyFile(content_path.path(b, "android/ic_launcher.xml"), "mipmap-anydpi-v26/ic_launcher.xml");
 
         const manifest_step = b.addRunArtifact(android_manifest_builder_exe);
