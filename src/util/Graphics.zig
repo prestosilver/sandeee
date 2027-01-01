@@ -96,7 +96,13 @@ pub fn init(title: []const u8, options: GraphicsOptions) !void {
     });
 
     // TODO: fix windowed fullscreen
-    const mode: wio.WindowMode = if (wio.backend_name != .android and options.fullscreen and options.real_fullscreen) .fullscreen else .normal;
+    // https://github.com/ypsvlq/wio/issues/38
+    const mode: wio.WindowMode = if (wio.backend_name == .android)
+        .fullscreen
+    else if (options.fullscreen and options.real_fullscreen)
+        .fullscreen
+    else
+        .normal;
 
     window = try .create(.{
         .title = title,

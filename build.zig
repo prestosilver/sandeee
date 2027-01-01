@@ -303,9 +303,11 @@ pub fn build(b: *std.Build) !void {
 
     const version_create_write = std.Build.Step.WriteFile.create(b);
 
+    const version_number = std.fmt.parseInt(u64, commit[0 .. commit.len - 1], 0) catch 0;
+
     const version_file = version_create_write.add("VERSION", b.fmt("{f}", .{version}));
 
-    version.meta = b.fmt("{X:0>4}_{s}", .{ std.fmt.parseInt(u64, commit[0 .. commit.len - 1], 0) catch 0, version_suffix });
+    version.meta = b.fmt("{X:0>4}_{s}", .{ version_number, version_suffix });
 
     const iversion_file = version_create_write.add("IVERSION", b.fmt("{f}", .{version}));
 
@@ -588,6 +590,21 @@ pub fn build(b: *std.Build) !void {
 
             .imports = &.{
                 .{ .name = "sandeee", .module = lib_module },
+                .{ .name = "options", .module = options_host_module },
+            },
+        }),
+        .use_llvm = true,
+    });
+
+    const android_manifest_builder_exe = b.addExecutable(.{
+        .name = "downloads_builder",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("build/android/app_manifest.zig"),
+            .target = b.graph.host,
+            .optimize = .debug,
+            .link_libc = true,
+
+            .imports = &.{
                 .{ .name = "options", .module = options_host_module },
             },
         }),
@@ -1188,11 +1205,31 @@ pub fn build(b: *std.Build) !void {
 
         _ = android_resources_step.addCopyFile(content_path.path(b, "android/strings.xml"), "values/strings.xml");
 
-        const resize_step = b.addSystemCommand(&.{"convert"});
-        resize_step.addFileArg(content_path.path(b, "images/icon.ico"));
-        resize_step.addArgs(&.{ "-filter", "Point", "-resize", "96x96" });
-        const resized = resize_step.addOutputFileArg("hdpi.png");
-        _ = android_resources_step.addCopyFile(resized, "mipmap-hdpi/ic_launcher.png");
+        const resize_fg_step = b.addSystemCommand(&.{"convert"});
+        resize_fg_step.addFileArg(content_path.path(b, "images/android/fg.png"));
+        resize_fg_step.addArgs(&.{ "-filter", "Point", "-resize", "212x212", "-alpha", "set", "-bordercolor", "none", "-border", "150" });
+        const resized_fg = resize_fg_step.addOutputFileArg("fg.png");
+
+        const resize_bg_step = b.addSystemCommand(&.{"convert"});
+        resize_bg_step.addFileArg(content_path.path(b, "images/android/bg.png"));
+        resize_bg_step.addArgs(&.{ "-filter", "Point", "-resize", "512x512" });
+        const resized_bg = resize_bg_step.addOutputFileArg("bg.png");
+
+        const resize_mono_step = b.addSystemCommand(&.{"convert"});
+        resize_mono_step.addFileArg(content_path.path(b, "images/android/monochrome.png"));
+        resize_mono_step.addArgs(&.{ "-filter", "Point", "-resize", "212x212", "-alpha", "set", "-bordercolor", "none", "-border", "150" });
+        const resized_mono = resize_mono_step.addOutputFileArg("monochrome.png");
+
+        _ = android_resources_step.addCopyFile(resized_fg, "drawable/ic_launcher_foreground.png");
+        _ = android_resources_step.addCopyFile(resized_bg, "drawable/ic_launcher_background.png");
+        _ = android_resources_step.addCopyFile(resized_mono, "drawable/ic_launcher_monochrome.png");
+        _ = android_resources_step.addCopyFile(content_path.path(b, "android/ic_launcher.xml"), "mipmap-anydpi-v26/ic_launcher.xml");
+
+        const manifest_step = b.addRunArtifact(android_manifest_builder_exe);
+        const manifest_path = manifest_step.addOutputFileArg("AndroidManifest.xml");
+        manifest_step.addArg(b.fmt("{}", .{version_number}));
+        manifest_step.addArg(b.fmt("{f}", .{version}));
+        manifest_step.addArg(b.fmt("{}", .{optimize == .debug}));
 
         const sdk = android.Sdk.create(b, .{});
 
@@ -1203,7 +1240,7 @@ pub fn build(b: *std.Build) !void {
             .api_level = @fromBackingInt(ANDROID_API_LEVEL),
         });
         apk.setKeyStore(sdk.createKeyStore(.example));
-        apk.setAndroidManifest(content_path.path(b, "android/AndroidManifest.xml"));
+        apk.setAndroidManifest(manifest_path);
         apk.addResourceDirectory(android_resources_step.getDirectory());
         apk.addAssetDirectory(android_assets_step.getDirectory());
         apk.addJavaSourceFiles(.{
@@ -1224,7 +1261,7 @@ pub fn build(b: *std.Build) !void {
                 .abi = .android,
                 .android_api_level = ANDROID_API_LEVEL,
             }),
-            .all_targets = true,
+            .all_targets = optimize != .debug,
         })) |android_target| {
             const module = try createModule(
                 b,

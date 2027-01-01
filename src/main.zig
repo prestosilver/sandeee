@@ -378,6 +378,8 @@ fn settingSet(event: system_events.EventSettingSet) !void {
             crt_shader.setInt("dither_enable", val);
 
             crt_enable = val == 1;
+        } else {
+            crt_enable = false;
         }
 
         return;
@@ -876,8 +878,6 @@ fn runGame() !void {
             return error.FramebufferSetupFail;
         }
     }
-
-    std.log.err("init framebuffer :o", .{});
 
     // give spritebatch size
     SpriteBatch.global.size = Graphics.getSizePtr();
