@@ -140,7 +140,7 @@ pub const PopupData = struct {
     title: []const u8,
 
     pub fn drawName(self: *PopupData) !void {
-        const font = FontManager.get("main").?;
+        const font = FontManager.get(.static(.main)).?;
 
         try font.draw(.{
             .text = self.title,
@@ -155,7 +155,7 @@ pub const PopupData = struct {
         try SpriteBatch.global.addEntry(&.{
             .texture = .none,
             .verts = .empty,
-            .shader = ShaderManager.get("base").?.*,
+            .shader = ShaderManager.get(.static(.base)).?.*,
             .clear = .gray(0.75),
         });
 

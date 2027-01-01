@@ -26,11 +26,11 @@ const EventManager = events.EventManager;
 const window_events = events.windows;
 
 var outline_sprites = [_]Sprite{
-    .atlas("ui", .{
+    .atlas(.static(.ui), .{
         .source = .{ .x = 2.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
         .size = .{ .w = 32, .h = 32 },
     }),
-    .atlas("ui", .{
+    .atlas(.static(.ui), .{
         .source = .{ .x = 3.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
         .size = .{ .w = 32, .h = 32 },
     }),
@@ -97,7 +97,7 @@ pub const PopupConfirm = struct {
     single_width: f32 = 1,
 
     pub fn draw(self: *Self, bnds: Rect) !void {
-        const font = FontManager.get("main").?;
+        const font = FontManager.get(.static(.main)).?;
 
         const midy = bnds.y + bnds.h / 2;
 
@@ -125,7 +125,7 @@ pub const PopupConfirm = struct {
                 .h = font.size + 4,
             };
 
-            const shader = ShaderManager.get("base").?;
+            const shader = ShaderManager.get(.static(.base)).?;
 
             try SpriteBatch.global.draw(Sprite, &outline_sprites[0], shader, .{ .x = startx - 4, .y = midy - 4 });
             try SpriteBatch.global.draw(Sprite, &outline_sprites[1], shader, .{ .x = startx - 2, .y = midy - 2 });

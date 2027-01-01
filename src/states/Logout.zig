@@ -48,7 +48,7 @@ time: f32 = 0,
 pub var unloader: ?Unloader = null;
 
 pub fn setup(self: *GSLogout) !void {
-    try SoundManager.get("logout").?.play();
+    try SoundManager.get(.static(.logout)).?.play();
     try Vm.Manager.logout();
     self.time = 3;
 
@@ -64,15 +64,15 @@ pub fn draw(self: *GSLogout, size: Size) !void {
     const old_scissor = SpriteBatch.global.scissor;
     defer SpriteBatch.global.scissor = old_scissor;
 
-    const font = FontManager.get("bios").?;
-    const shader = ShaderManager.get("base").?;
-    const clear_shader = ShaderManager.get("base").?;
+    const font = FontManager.get(.static(.bios)).?;
+    const shader = ShaderManager.get(.static(.base)).?;
+    const clear_shader = ShaderManager.get(.static(.clear)).?;
 
     SpriteBatch.global.scissor = null;
 
     try SpriteBatch.global.draw(Wall, self.wallpaper, shader, .{});
 
-    const clear_sprite: Sprite = .atlas("none", .{
+    const clear_sprite: Sprite = .atlas(.static(.none), .{
         .size = size,
         .source = .{ .w = size.w, .h = size.h },
     });

@@ -51,8 +51,8 @@ pub const BarData = struct {
     pub fn drawName(self: *BarData, logoSprite: *Sprite, window_list: *const std.ArrayList(*Window)) !void {
         var pos = Rect{ .x = self.height, .y = self.screendims.h - self.height + 12, .w = self.screendims.w + self.height, .h = self.height };
 
-        const font = FontManager.get("main").?;
-        const shader = ShaderManager.get("base").?;
+        const font = FontManager.get(.static(.main)).?;
+        const shader = ShaderManager.get(.static(.base)).?;
 
         try font.draw(.{
             .text = "APPS",
@@ -111,7 +111,7 @@ pub const BarData = struct {
                         .size = .{ .w = ICON_SIZE, .h = ICON_SIZE },
                     })
                 else
-                    .atlas("error", .{
+                    .atlas(.static(.err), .{
                         .source = .{ .w = 1, .h = 1 },
                         .size = .{ .w = ICON_SIZE, .h = ICON_SIZE },
                     });

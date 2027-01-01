@@ -537,11 +537,10 @@ pub const WebData = struct {
         }
     }
 
-    pub fn loadimage(self: *Self, url: Url, target: []const u8) !void {
+    pub fn loadImage(self: *Self, url: Url, target: TextureManager.Index) !void {
         try self.image_lock.lock(util.io);
         defer self.image_lock.unlock(util.io);
 
-        defer allocator.free(target);
         defer url.deinit();
         const fconts = try self.getConts(url);
         defer allocator.free(fconts);
@@ -661,7 +660,7 @@ pub const WebData = struct {
         };
 
         try events.EventManager.event_popup_create.send(.{
-            .popup = .atlas("win", .{
+            .popup = .atlas(.static(.window), .{
                 .title = "Save As",
                 .source = .{ .w = 1, .h = 1 },
                 .pos = Rect.initCentered(self.bnds, 350, 125),
@@ -686,7 +685,7 @@ pub const WebData = struct {
     pub fn draw(self: *Self, bnds: *Rect, props: *Window.Data.WindowContents.WindowProps) !void {
         self.bnds = bnds.*;
 
-        const font = FontManager.get("main").?;
+        const font = FontManager.get(.static(.main)).?;
 
         if (props.scroll == null) {
             props.scroll = .{
@@ -735,9 +734,8 @@ pub const WebData = struct {
 
             var iter = std.mem.splitScalar(u8, cont, '\n');
 
-            var texid = [_]u8{ 'w', 'e', 'b', '_', 0, 0 };
-            texid[4] = 0;
-            texid[5] = self.web_idx;
+            // each browser gets 32 image slots, first 256 are reserved for vms
+            var texid: u16 = @as(u16, @intCast(self.web_idx)) * 32 + 256;
 
             self.white_box.data.size.w = self.bnds.w;
 
@@ -773,20 +771,20 @@ pub const WebData = struct {
 
                 if (std.mem.startsWith(u8, line, "[") and std.mem.endsWith(u8, line, "]")) {
                     if (self.add_imgs) {
-                        try TextureManager.load(&texid, .{ .memory = @embedFile("error.eia") });
+                        try TextureManager.load(.dynamic(texid), .{ .memory = @embedFile("error.eia") });
 
-                        TextureManager.get(&texid).?.size =
-                            TextureManager.get(&texid).?.size.div(4);
+                        TextureManager.get(.dynamic(texid)).?.size =
+                            TextureManager.get(.dynamic(texid)).?.size.div(4);
 
                         if (self.hide_urlbar) {
-                            try self.loadimage(try self.path.child(line[1 .. line.len - 1]), try allocator.dupe(u8, &texid));
+                            try self.loadImage(try self.path.child(line[1 .. line.len - 1]), .dynamic(texid));
                         } else {
-                            const img_thread = try std.Thread.spawn(.{}, loadimage, .{ self, try self.path.child(line[1 .. line.len - 1]), try allocator.dupe(u8, &texid) });
+                            const img_thread = try std.Thread.spawn(.{}, loadImage, .{ self, try self.path.child(line[1 .. line.len - 1]), TextureManager.Index.dynamic(texid) });
                             img_thread.detach();
                         }
                     }
 
-                    const size = TextureManager.get(&texid).?.size.mul(2 * style.scale);
+                    const size = TextureManager.get(.dynamic(texid)).?.size.mul(2 * style.scale);
 
                     self.white_box.data.color = style.background;
                     self.white_box.data.size.h = size.h;
@@ -796,29 +794,29 @@ pub const WebData = struct {
                         .center => {
                             const x = (web_width - size.w) / 2;
 
-                            try SpriteBatch.global.draw(Sprite, &.atlas(&texid, .{
+                            try SpriteBatch.global.draw(Sprite, &.atlas(.dynamic(texid), .{
                                 .source = .{ .w = 1, .h = 1 },
                                 .size = size,
                             }), self.shader, .{ .x = bnds.x + 6 + x, .y = bnds.y + 6 + pos.y });
-                            texid[4] += 1;
+                            texid += 1;
                             pos.y += size.h;
                         },
                         .left => {
-                            try SpriteBatch.global.draw(Sprite, &.atlas(&texid, .{
+                            try SpriteBatch.global.draw(Sprite, &.atlas(.dynamic(texid), .{
                                 .source = .{ .w = 1, .h = 1 },
                                 .size = size,
                             }), self.shader, .{ .x = bnds.x + 6 + pos.x, .y = bnds.y + 6 + pos.y });
-                            texid[4] += 1;
+                            texid += 1;
                             pos.y += size.h;
                         },
                         .right => {
                             const x = web_width - size.w;
 
-                            try SpriteBatch.global.draw(Sprite, &.atlas(&texid, .{
+                            try SpriteBatch.global.draw(Sprite, &.atlas(.dynamic(texid), .{
                                 .source = .{ .w = 1, .h = 1 },
                                 .size = size,
                             }), self.shader, .{ .x = bnds.x + 6 + x, .y = bnds.y + 6 + pos.y });
-                            texid[4] += 1;
+                            texid += 1;
                             pos.y += size.h;
                         },
                     }
@@ -1159,11 +1157,11 @@ pub fn renderFrame(path: []const u8, shader: *Shader) ![640 * 480]u32 {
 
     // TODO: This should be freed
     var self: WebData = .{
-        .highlight = .atlas("ui", .{
+        .highlight = .atlas(.static(.ui), .{
             .source = .{ .x = 3.0 / 8.0, .y = 4.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
             .size = .{ .w = 2, .h = 28 },
         }),
-        .menubar = .atlas("ui", .{
+        .menubar = .atlas(.static(.ui), .{
             .source = .{ .x = 4.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 4.0 / 8.0 },
             .size = .{ .h = 40 },
         }),
@@ -1172,21 +1170,21 @@ pub fn renderFrame(path: []const u8, shader: *Shader) ![640 * 480]u32 {
             .size = .{ .w = 1, .h = 1 },
         }),
         .text_box = .{
-            .atlas("ui", .{
+            .atlas(.static(.ui), .{
                 .source = .{ .x = 2.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
                 .size = .{ .w = 2, .h = 32 },
             }),
-            .atlas("ui", .{
+            .atlas(.static(.ui), .{
                 .source = .{ .x = 3.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
                 .size = .{ .w = 2, .h = 28 },
             }),
         },
         .icons = .{
-            .atlas("icons", .{
+            .atlas(.static(.icons), .{
                 .source = .{ .x = 3.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
                 .size = .{ .w = 32, .h = 32 },
             }),
-            .atlas("icons", .{
+            .atlas(.static(.icons), .{
                 .source = .{ .x = 4.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
                 .size = .{ .w = 32, .h = 32 },
             }),
@@ -1287,34 +1285,34 @@ pub fn init() !Window.Data.WindowContents {
     log.debug("Opening homepage {s}", .{Config.get("web_home") orelse "@sandeee.prestosilver.info:/index.edf"});
 
     self.* = .{
-        .highlight = .atlas("ui", .{
+        .highlight = .atlas(.static(.ui), .{
             .source = .{ .x = 3.0 / 8.0, .y = 4.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
             .size = .{ .w = 2, .h = 28 },
         }),
-        .menubar = .atlas("ui", .{
+        .menubar = .atlas(.static(.ui), .{
             .source = .{ .x = 4.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 4.0 / 8.0 },
             .size = .{ .h = 40 },
         }),
-        .white_box = .atlas("white", .{
+        .white_box = .atlas(.static(.white), .{
             .source = .{ .x = 0.0, .y = 0.0, .w = 1.0, .h = 1.0 },
             .size = .{ .w = 1, .h = 1 },
         }),
         .text_box = .{
-            .atlas("ui", .{
+            .atlas(.static(.ui), .{
                 .source = .{ .x = 2.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
                 .size = .{ .w = 2, .h = 32 },
             }),
-            .atlas("ui", .{
+            .atlas(.static(.ui), .{
                 .source = .{ .x = 3.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
                 .size = .{ .w = 2, .h = 28 },
             }),
         },
         .icons = .{
-            .atlas("icons", .{
+            .atlas(.static(.icons), .{
                 .source = .{ .x = 3.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
                 .size = .{ .w = 32, .h = 32 },
             }),
-            .atlas("icons", .{
+            .atlas(.static(.icons), .{
                 .source = .{ .x = 4.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
                 .size = .{ .w = 32, .h = 32 },
             }),
@@ -1322,7 +1320,7 @@ pub fn init() !Window.Data.WindowContents {
         .path = Url.parse(Config.get("web_home") orelse "@sandeee.prestosilver.info:/index.edf") catch
             try Url.parse("@sandeee.prestosilver.info:/index.edf"),
         .conts_value = null,
-        .shader = ShaderManager.get("base").?,
+        .shader = ShaderManager.get(.static(.base)).?,
         .web_idx = web_idx,
         .styles = .init(allocator),
     };

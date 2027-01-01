@@ -77,7 +77,7 @@ pub const CMDData = struct {
     }
 
     pub fn draw(self: *Self, bnds: *Rect, props: *Window.Data.WindowContents.WindowProps) !void {
-        const font = FontManager.get("main").?;
+        const font = FontManager.get(.static(.main)).?;
 
         if (props.scroll == null) {
             props.scroll = .{

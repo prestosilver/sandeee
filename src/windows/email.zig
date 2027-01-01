@@ -248,7 +248,7 @@ const EmailData = struct {
         };
 
         try events.EventManager.event_popup_create.send(.{
-            .popup = .atlas("win", .{
+            .popup = .atlas(.static(.window), .{
                 .title = "Send Attachment",
                 .source = .{ .w = 1, .h = 1 },
                 .pos = .initCentered(self.bnds, 350, 125),
@@ -584,59 +584,59 @@ pub fn init() !Window.Data.WindowContents {
         //     .clip_stack = .initBuffer(&self.ui_context.clip_stack_buf),
         //     .root = &self.ui_root.base,
         // },
-        .divx = .atlas("ui", .{
+        .divx = .atlas(.static(.ui), .{
             .source = .{ .x = 2.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
             .size = .{ .w = 2 },
         }),
-        .dive = .atlas("ui", .{
+        .dive = .atlas(.static(.ui), .{
             .source = .{ .x = 2.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
             .size = .{ .h = 2 },
         }),
-        .sel = .atlas("ui", .{
+        .sel = .atlas(.static(.ui), .{
             .source = .{ .x = 3.0 / 8.0, .y = 4.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
             .size = .{ .h = 6 },
             .color = .red,
         }),
-        .reply = .atlas("icons", .{
+        .reply = .atlas(.static(.icons), .{
             .source = .{ .x = 1.0 / 8.0, .y = 1.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
             .size = .{ .w = 32, .h = 32 },
         }),
-        .back = .atlas("icons", .{
+        .back = .atlas(.static(.icons), .{
             .source = .{ .x = 3.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
             .size = .{ .w = 32, .h = 32 },
         }),
-        .backbg = .atlas("ui", .{
+        .backbg = .atlas(.static(.ui), .{
             .source = .{ .x = 4.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 4.0 / 8.0 },
             .size = .{ .w = 28, .h = 40 },
         }),
         .text_box = .{
-            .atlas("ui", .{
+            .atlas(.static(.ui), .{
                 .source = .{ .x = 2.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
                 .size = .{ .w = 2, .h = 32 },
             }),
-            .atlas("ui", .{
+            .atlas(.static(.ui), .{
                 .source = .{ .x = 3.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
                 .size = .{ .w = 2, .h = 28 },
             }),
         },
         .button = .{
-            .atlas("ui", .{
+            .atlas(.static(.ui), .{
                 .source = .{ .x = 2.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
                 .size = .{ .w = 2, .h = 32 },
             }),
-            .atlas("ui", .{
+            .atlas(.static(.ui), .{
                 .source = .{ .x = 3.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
                 .size = .{ .w = 2, .h = 28 },
                 .color = .gray(0.75),
             }),
         },
-        .shader = ShaderManager.get("base").?,
+        .shader = ShaderManager.get(.static(.base)).?,
     };
     self.ui_data.init(
         &SpriteBatch.global,
-        ShaderManager.get("base").?,
-        FontManager.get("main").?,
-        ShaderManager.get("font").?,
+        ShaderManager.get(.static(.base)).?,
+        FontManager.get(.static(.main)).?,
+        ShaderManager.get(.static(.font)).?,
         .{ .x = 600, .y = 350 },
     );
 

@@ -58,7 +58,7 @@ const SettingsData = struct {
     value: []const u8,
 
     pub fn draw(self: *Self, bnds: *Rect, _: *Window.Data.WindowContents.WindowProps) !void {
-        const font = FontManager.get("main").?;
+        const font = FontManager.get(.static(.main)).?;
 
         self.bnds = bnds.*;
 
@@ -200,7 +200,7 @@ const SettingsData = struct {
                                 self.value = item.key;
 
                                 try events.EventManager.event_popup_create.send(.{
-                                    .popup = .atlas("win", .{
+                                    .popup = .atlas(.static(.window), .{
                                         .title = "Text Picker",
                                         .source = .{ .w = 1, .h = 1 },
                                         .pos = .initCentered(self.bnds, 350, 125),
@@ -222,7 +222,7 @@ const SettingsData = struct {
                                 self.value = item.key;
 
                                 try events.EventManager.event_popup_create.send(.{
-                                    .popup = .atlas("win", .{
+                                    .popup = .atlas(.static(.window), .{
                                         .title = "Text Picker",
                                         .source = .{ .w = 1.0, .h = 1.0 },
                                         .pos = .initCentered(self.bnds, 350, 125),
@@ -244,7 +244,7 @@ const SettingsData = struct {
                                 self.value = item.key;
 
                                 try events.EventManager.event_popup_create.send(.{
-                                    .popup = .atlas("win", .{
+                                    .popup = .atlas(.static(.window), .{
                                         .title = "Text Picker",
                                         .source = .{ .w = 1.0, .h = 1.0 },
                                         .pos = .initCentered(self.bnds, 350, 125),
@@ -292,27 +292,27 @@ pub fn init() !Window.Data.WindowContents {
     const self = try allocator.create(SettingsData);
 
     self.* = .{
-        .shader = ShaderManager.get("base").?,
-        .highlight = .atlas("ui", .{
+        .shader = ShaderManager.get(.static(.base)).?,
+        .highlight = .atlas(.static(.ui), .{
             .source = .{ .x = 3.0 / 8.0, .y = 4.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
             .size = .{ .w = 2.0, .h = 28.0 },
         }),
-        .menubar = .atlas("ui", .{
+        .menubar = .atlas(.static(.ui), .{
             .source = .{ .x = 4.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 4.0 / 8.0 },
             .size = .{ .h = 40.0 },
         }),
         .text_box = .{
-            .atlas("ui", .{
+            .atlas(.static(.ui), .{
                 .source = .{ .x = 2.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
                 .size = .{ .w = 2.0, .h = 32.0 },
             }),
-            .atlas("ui", .{
+            .atlas(.static(.ui), .{
                 .source = .{ .x = 3.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
                 .size = .{ .w = 2.0, .h = 28.0 },
             }),
         },
         .icons = undefined,
-        .back_button = .atlas("icons", .{
+        .back_button = .atlas(.static(.icons), .{
             .source = .{ .x = 3.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
             .size = .{ .w = 32.0, .h = 32.0 },
         }),
@@ -322,7 +322,7 @@ pub fn init() !Window.Data.WindowContents {
     for (self.icons, 0..) |_, idx| {
         const i = @as(f32, @floatFromInt(idx));
 
-        self.icons[idx] = .atlas("big_icons", .{
+        self.icons[idx] = .atlas(.static(.big_icons), .{
             .source = .{ .x = i / 8.0, .y = 1.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
             .size = .{ .w = 64, .h = 64 },
         });

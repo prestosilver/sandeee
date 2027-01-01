@@ -203,7 +203,7 @@ fn blit(hidden: bool) !void {
     }
 
     if (show_fps) block: {
-        const bios_font = FontManager.get("bios") orelse break :block;
+        const bios_font = FontManager.get(.static(.bios)) orelse break :block;
 
         var text_buf: [1024]u8 = undefined;
         const text = try std.mem.print(&text_buf, "{s}FPS: {}\n{s}VMS: {}\n{s}VMT: {}%\nSTA: {}", .{
@@ -237,7 +237,7 @@ fn blit(hidden: bool) !void {
     try SpriteBatch.global.render();
 
     if (crt_enable) {
-        const crt_shader = ShaderManager.get("crt").?;
+        const crt_shader = ShaderManager.get(.static(.crt)).?;
 
         zgl.Framebuffer.bind(.invalid, .buffer);
         quad_vertex_array_id.bind(.array_buffer);
@@ -317,7 +317,7 @@ fn mouseScroll(event: input_events.EventMouseScroll) !void {
 }
 
 fn notificationSend(_: system_events.EventNotificationSend) !void {
-    try SoundManager.get("message").?.play();
+    try SoundManager.get(.static(.message)).?.play();
 }
 
 fn settingSet(event: system_events.EventSettingSet) !void {
@@ -372,7 +372,7 @@ fn settingSet(event: system_events.EventSettingSet) !void {
             Graphics.lock();
             defer Graphics.unlock();
 
-            const crt_shader = ShaderManager.get("crt").?;
+            const crt_shader = ShaderManager.get(.static(.crt)).?;
 
             crt_shader.setInt("crt_enable", val);
             crt_shader.setInt("dither_enable", val);
@@ -665,33 +665,33 @@ fn runGame() !void {
 
     var audio_loader: Loader = try .init(loaders.Audio{});
 
-    var texture_manager_loader: Loader = try .init(loaders.ResourceManager(Texture){});
+    var texture_manager_loader: Loader = try .init(loaders.ResourceManager(TextureManager){});
     try texture_manager_loader.require(&graphics_loader);
 
-    var font_manager_loader: Loader = try .init(loaders.ResourceManager(Font){});
+    var font_manager_loader: Loader = try .init(loaders.ResourceManager(FontManager){});
     try font_manager_loader.require(&graphics_loader);
 
-    var shader_manager_loader: Loader = try .init(loaders.ResourceManager(Shader){});
+    var shader_manager_loader: Loader = try .init(loaders.ResourceManager(ShaderManager){});
     try shader_manager_loader.require(&graphics_loader);
 
-    var sound_manager_loader: Loader = try .init(loaders.ResourceManager(Audio.Sound){});
+    var sound_manager_loader: Loader = try .init(loaders.ResourceManager(SoundManager){});
     try sound_manager_loader.require(&audio_loader);
 
     var blip_sound_loader: Loader = try .init(loaders.Sound{
-        .name = "blip",
+        .name = .static(.blip),
         .data = .{ .memory = BLIP_SOUND_DATA },
     });
     try blip_sound_loader.require(&sound_manager_loader);
 
     var select_sound_loader: Loader = try .init(loaders.Sound{
         .data = .{ .memory = SELECT_SOUND_DATA },
-        .name = "select",
+        .name = .static(.select),
     });
     try select_sound_loader.require(&sound_manager_loader);
 
     var background_sound_loader: Loader = try .init(loaders.Sound{
         .data = .{ .memory = BACKGROUND_SOUND_DATA },
-        .name = "bg",
+        .name = .static(.bg),
     });
     try background_sound_loader.require(&sound_manager_loader);
 
@@ -706,25 +706,25 @@ fn runGame() !void {
     // create the loaders queue
     var base_shader_loader: Loader = try .init(loaders.Shader{
         .files = SHADER_FILES,
-        .name = "base",
+        .name = .static(.base),
     });
     try base_shader_loader.require(&shader_manager_loader);
 
     var font_shader_loader: Loader = try .init(loaders.Shader{
         .files = FONT_SHADER_FILES,
-        .name = "font",
+        .name = .static(.font),
     });
     try font_shader_loader.require(&shader_manager_loader);
 
     var crt_shader_loader: Loader = try .init(loaders.Shader{
         .files = CRT_SHADER_FILES,
-        .name = "crt",
+        .name = .static(.crt),
     });
     try crt_shader_loader.require(&shader_manager_loader);
 
     var clear_shader_loader: Loader = try .init(loaders.Shader{
         .files = CLEAR_SHADER_FILES,
-        .name = "clear",
+        .name = .static(.clear),
     });
     try clear_shader_loader.require(&shader_manager_loader);
 
@@ -740,37 +740,37 @@ fn runGame() !void {
     // textures
     var bios_image_loader: Loader = try .init(loaders.Texture{
         .data = .{ .memory = BIOS_IMAGE },
-        .name = "bios",
+        .name = .static(.bios),
     });
     try bios_image_loader.require(&texture_manager_loader);
 
     var logo_image_loader: Loader = try .init(loaders.Texture{
         .data = .{ .memory = LOGO_IMAGE },
-        .name = "logo",
+        .name = .static(.logo),
     });
     try logo_image_loader.require(&texture_manager_loader);
 
     var load_image_loader: Loader = try .init(loaders.Texture{
         .data = .{ .memory = LOAD_IMAGE },
-        .name = "load",
+        .name = .static(.load),
     });
     try load_image_loader.require(&texture_manager_loader);
 
     var sad_image_loader: Loader = try .init(loaders.Texture{
         .data = .{ .memory = SAD_IMAGE },
-        .name = "sad",
+        .name = .static(.sad),
     });
     try sad_image_loader.require(&texture_manager_loader);
 
     var error_image_loader: Loader = try .init(loaders.Texture{
         .data = .{ .memory = ERROR_IMAGE },
-        .name = "error",
+        .name = .static(.err),
     });
     try error_image_loader.require(&texture_manager_loader);
 
     var white_image_loader: Loader = try .init(loaders.Texture{
         .data = .{ .memory = &WHITE_IMAGE },
-        .name = "white",
+        .name = .static(.white),
     });
     try white_image_loader.require(&texture_manager_loader);
 
@@ -788,7 +788,7 @@ fn runGame() !void {
     // fonts
     var font_loader: Loader = try .init(loaders.Font{
         .data = .{ .data = BIOS_FONT_DATA },
-        .name = "bios",
+        .name = .static(.bios),
     });
     try font_loader.require(&graphics_loader);
 
@@ -807,7 +807,7 @@ fn runGame() !void {
     defer unloader.run();
 
     {
-        const bg_sound = SoundManager.get("bg").?;
+        const bg_sound = SoundManager.get(.static(.bg)).?;
         bg_sound.setLooping(true);
         bg_sound.setVolume(0.25);
         try bg_sound.play();
@@ -818,7 +818,7 @@ fn runGame() !void {
 
     // enable crt by default
     {
-        const crt_shader = ShaderManager.get("crt").?;
+        const crt_shader = ShaderManager.get(.static(.crt)).?;
         crt_shader.setInt("crt_enable", if (is_crt) 1 else 0);
         crt_shader.setInt("dither_enable", if (is_crt) 1 else 0);
     }
@@ -869,7 +869,7 @@ fn runGame() !void {
     // done states setup
     Graphics.unlock();
 
-    wallpaper = .atlas("wall", .{
+    wallpaper = .atlas(.static(.wallpaper), .{
         .dims = Graphics.getSizePtr(),
         .mode = .center,
     });
@@ -877,7 +877,7 @@ fn runGame() !void {
     // disks state
     var gs_disks = DiskState{
         .disk = &disk,
-        .logo_sprite = .atlas("bios", .{
+        .logo_sprite = .atlas(.static(.bios), .{
             .source = .{ .w = 1, .h = 1 },
             .size = .{ .w = 168, .h = 84 },
         }),
@@ -885,11 +885,11 @@ fn runGame() !void {
 
     // loading state
     var gs_loading = LoadingState{
-        .logo_sprite = .atlas("logo", .{
+        .logo_sprite = .atlas(.static(.logo), .{
             .source = .{ .w = 1, .h = 1 },
             .size = .{ .w = 320, .h = 64 },
         }),
-        .load_sprite = .atlas("load", .{
+        .load_sprite = .atlas(.static(.load), .{
             .source = .{ .w = 1, .h = 1 },
             .size = .{ .w = 0, .h = 16 },
         }),
@@ -901,21 +901,21 @@ fn runGame() !void {
         .shell = .{
             .root = .root,
         },
-        .bar_logo_sprite = .atlas("barlogo", .{
+        .bar_logo_sprite = .atlas(.static(.bar_logo), .{
             .source = .{ .w = 1, .h = 1 },
             .size = .{ .w = 36, .h = 464 },
         }),
-        .desk = .atlas("big_icons", .{
+        .desk = .atlas(.static(.big_icons), .{
             .shell = .{
                 .root = .home,
             },
         }),
-        .cursor = .atlas("cursor", .{
+        .cursor = .atlas(.static(.cursor), .{
             .source = .{ .w = 1, .h = 1 },
             .total = 6,
         }),
         .wallpaper = &wallpaper,
-        .bar = .atlas("bar", .{
+        .bar = .atlas(.static(.bar), .{
             .height = 38,
             .screendims = Graphics.getSizePtr(),
             .shell = .{
@@ -932,7 +932,7 @@ fn runGame() !void {
     gs_crash.* = .{
         .message = &error_message,
         .prev_state = &error_state,
-        .sad_sprite = .atlas("sad", .{
+        .sad_sprite = .atlas(.static(.sad), .{
             .source = .{ .w = 1, .h = 1 },
             .size = .{ .w = 150, .h = 150 },
         }),
@@ -940,13 +940,13 @@ fn runGame() !void {
 
     // install state
     var gs_install = InstallState{
-        .load_sprite = .atlas("white", .{
+        .load_sprite = .atlas(.static(.white), .{
             .source = .{ .w = 1, .h = 1 },
             .size = .{ .w = 20, .h = 32 },
         }),
     };
 
-    // logout state
+    // logout statpapere
     var gs_logout = LogoutState{
         .wallpaper = &wallpaper,
     };

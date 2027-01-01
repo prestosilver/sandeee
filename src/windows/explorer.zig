@@ -170,7 +170,7 @@ pub const ExplorerData = struct {
 
         // self.bnds = bnds.*;
 
-        // const shader = ShaderManager.get("base").?;
+        // const shader = ShaderManager.get(.static(.base)).?;
 
         // var x: f32 = 0;
         // var y: f32 = -props.scroll.?.value + 36;
@@ -310,7 +310,7 @@ pub const ExplorerData = struct {
         //                 };
 
         //                 try events.EventManager.event_popup_create.send(.{
-        //                     .popup = .atlas("win", .{
+        //                     .popup = .atlas(.static(.window), .{
         //                         .title = "Error",
         //                         .source = .{ .w = 1, .h = 1 },
         //                         .pos = .initCentered(self.bnds, 350, 125),
@@ -379,7 +379,7 @@ pub const ExplorerData = struct {
             //        };
 
             //        try events.EventManager.event_popup_create.send(.{
-            //            .popup = .atlas("win", .{
+            //            .popup = .atlas(.static(.window), .{
             //                .title = "File Picker",
             //                .source = .{ .w = 1.0, .h = 1.0 },
             //                .pos = .initCentered(self.bnds, 350, 125),
@@ -419,7 +419,7 @@ fn onKeyDown(_: *ui.Element, event: *ui.Context.Event, userdata: *anyopaque) boo
         //         };
 
         //         try events.EventManager.event_popup_create.send(.{
-        //             .popup = .atlas("win", .{
+        //             .popup = .atlas(.static(.window), .{
         //                 .title = "File Picker",
         //                 .source = .{ .w = 1.0, .h = 1.0 },
         //                 .pos = .initCentered(self.bnds, 350, 125),
@@ -469,9 +469,9 @@ pub fn init() !Window.Data.WindowContents {
     };
     self.ui_data.init(
         &SpriteBatch.global,
-        ShaderManager.get("base").?,
-        FontManager.get("main").?,
-        ShaderManager.get("font").?,
+        ShaderManager.get(.static(.base)).?,
+        FontManager.get(.static(.main)).?,
+        ShaderManager.get(.static(.font)).?,
         .{ .x = 600, .y = 350 },
     );
     try self.ui_data.getElem("$").onEvent(.resize, ui.Element.Handlers.resizeWithMax, undefined);
@@ -482,7 +482,7 @@ pub fn init() !Window.Data.WindowContents {
     for (self.icons, 0..) |_, idx| {
         const i = @as(f32, @floatFromInt(idx));
 
-        self.icons[idx] = .atlas("big_icons", .{
+        self.icons[idx] = .atlas(.static(.big_icons), .{
             .source = .{ .x = i / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
             .size = .{ .w = 64, .h = 64 },
         });

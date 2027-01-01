@@ -121,8 +121,8 @@ pub fn draw(self: *GSInstaller, size: Size) !void {
     var y: f32 = 100 - self.offset;
     defer self.offset = @max(@as(f32, 0), (y + self.offset) - (size.h - 100));
 
-    const font = FontManager.get("bios").?;
-    const shader = ShaderManager.get("base").?;
+    const font = FontManager.get(.static(.bios)).?;
+    const shader = ShaderManager.get(.static(.base)).?;
 
     const title_text = "BootEEE Installer v_" ++ strings.BOOTEEE_VERSION_TEXT;
     try font.draw(.{
@@ -261,7 +261,7 @@ pub fn removeChar(self: *GSInstaller) !void {
 pub fn keypress(self: *GSInstaller, keycode: wio.Key, _: wio.Modifiers, down: bool) !void {
     if (!down) return;
 
-    const select_sound = SoundManager.get("select").?;
+    const select_sound = SoundManager.get(.static(.select)).?;
 
     switch (keycode) {
         .backspace => {

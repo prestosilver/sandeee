@@ -175,7 +175,7 @@ const CONFIRM = [_][*:0]const u8{
 pub fn draw(self: *GSRecovery, _: Size) !void {
     var y: f32 = 100;
 
-    const font = FontManager.get("bios").?;
+    const font = FontManager.get(.static(.bios)).?;
 
     const title_text = "BootEEE v_" ++ strings.BOOTEEE_VERSION_TEXT;
     try font.draw(.{
@@ -265,8 +265,8 @@ pub fn draw(self: *GSRecovery, _: Size) !void {
 pub fn keypress(self: *GSRecovery, key: wio.Key, _: wio.Modifiers, down: bool) !void {
     if (!down) return;
 
-    const select_sound = SoundManager.get("select").?;
-    const blip_sound = SoundManager.get("select").?;
+    const select_sound = SoundManager.get(.static(.select)).?;
+    const blip_sound = SoundManager.get(.static(.blip)).?;
 
     switch (key) {
         .escape => {

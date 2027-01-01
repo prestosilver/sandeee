@@ -97,9 +97,9 @@ pub fn init() !Window.Data.WindowContents {
     self.* = .{};
     self.ui_data.init(
         &SpriteBatch.global,
-        ShaderManager.get("base").?,
-        FontManager.get("main").?,
-        ShaderManager.get("font").?,
+        ShaderManager.get(.static(.base)).?,
+        FontManager.get(.static(.main)).?,
+        ShaderManager.get(.static(.font)).?,
         .{ .x = 600, .y = 350 },
     );
 

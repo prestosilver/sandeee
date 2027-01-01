@@ -20,6 +20,7 @@ const Vec3 = math.Vec3;
 const Size = math.Size;
 const Color = math.Color;
 
+const TextureManager = util.TextureManager;
 const ShaderManager = util.ShaderManager;
 const FontManager = util.FontManager;
 const SpriteBatch = util.SpriteBatch;
@@ -86,7 +87,7 @@ pub const VMData = struct {
         },
     };
 
-    pub fn addRect(self: *VMData, texture: []const u8, src: Rect, dst: Rect) !void {
+    pub fn addRect(self: *VMData, texture: TextureManager.Index, src: Rect, dst: Rect) !void {
         try self.spritebatch.draw(
             Sprite,
             &.atlas(texture, .{
@@ -99,7 +100,7 @@ pub const VMData = struct {
     }
 
     pub fn addText(self: *VMData, dst: Vec2, text: []const u8) !void {
-        const font = FontManager.get("main").?;
+        const font = FontManager.get(.static(.main)).?;
 
         try font.draw(
             .{
@@ -171,7 +172,7 @@ pub const VMData = struct {
     }
 
     pub fn draw(self: *Self, bnds: *Rect, props: *Window.Data.WindowContents.WindowProps) !void {
-        const font = FontManager.get("main").?;
+        const font = FontManager.get(.static(.main)).?;
 
         props.close = self.tags.should_close;
         self.tags.title_ptr = &props.info.name;
@@ -375,7 +376,7 @@ pub fn init() !Window.Data.WindowContents {
 
         self.* = .{
             .id = VMData.last_id,
-            .shader = ShaderManager.get("base").?,
+            .shader = ShaderManager.get(.static(.base)).?,
             .size = DEFAULT_SIZE,
             .spritebatch = .{ .size = &self.texture.size },
             .texture = .{ .size = DEFAULT_SIZE, .tex = texture, .buffer = &.{} },

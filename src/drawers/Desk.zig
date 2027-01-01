@@ -96,7 +96,7 @@ pub const DeskData = struct {
 
             if ((Rect{ .x = position.x * SPACING.w, .y = position.y * SPACING.h, .w = SPACING.w, .h = SPACING.h }).contains(pos.?)) {
                 if (kind == .double and self.sel == idx) {
-                    const window: Window = .atlas("win", .{
+                    const window: Window = .atlas(.static(.window), .{
                         .source = Rect{ .w = 1, .h = 1 },
                         .contents = try windows.explorer.init(),
                         .active = true,
@@ -144,7 +144,7 @@ pub const DeskData = struct {
 
                         try events.EventManager.event_popup_create.send(.{
                             .global = true,
-                            .popup = .atlas("win", .{
+                            .popup = .atlas(.static(.window), .{
                                 .title = "File Picker",
                                 .source = .{ .w = 1, .h = 1 },
                                 .pos = Rect.initCentered(
@@ -262,7 +262,7 @@ pub const DeskData = struct {
     pub fn addText(_: *DeskData) !void {
         const text_color = Graphics.getClearColor().contrast();
 
-        const font = FontManager.get("main").?;
+        const font = FontManager.get(.static(.main)).?;
 
         var position = Vec2{};
 

@@ -42,7 +42,7 @@ pub const play = struct {
 
         result[0] = sound_idx;
 
-        try SoundManager.put(result, snd);
+        try SoundManager.put(.dynamic(sound_idx), snd);
 
         sound_idx +%= 1;
 

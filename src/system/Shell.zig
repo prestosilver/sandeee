@@ -359,7 +359,7 @@ pub const window_commands = .{
         .desc = "Opens the command prompt",
         .func = struct {
             pub fn cmd(_: *Shell, param: *Params) !Result {
-                const window: Window = .atlas("win", .{
+                const window: Window = .atlas(.static(.window), .{
                     .source = Rect{ .w = 1, .h = 1 },
                     .contents = try windows.cmd.init(),
                     .active = true,
@@ -384,7 +384,7 @@ pub const window_commands = .{
         .func = struct {
             fn web(shell: *Shell, param: *Params) !Result {
                 const shell_root = try shell.root.resolve();
-                const window: Window = .atlas("win", .{
+                const window: Window = .atlas(.static(.window), .{
                     .source = .{ .w = 1, .h = 1 },
                     .contents = try windows.web.init(),
                     .active = true,
@@ -427,7 +427,7 @@ pub const window_commands = .{
         .desc = "Opens the task manager",
         .func = struct {
             fn task(_: *Shell, _: *Params) !Result {
-                const window: Window = .atlas("win", .{
+                const window: Window = .atlas(.static(.window), .{
                     .contents = try windows.tasks.init(),
                     .active = true,
                 });
@@ -443,7 +443,7 @@ pub const window_commands = .{
         .desc = "Opens the setting manager",
         .func = struct {
             fn settings(_: *Shell, _: *Params) !Result {
-                const window: Window = .atlas("win", .{
+                const window: Window = .atlas(.static(.window), .{
                     .contents = try windows.settings.init(),
                     .active = true,
                 });
@@ -459,7 +459,7 @@ pub const window_commands = .{
         .desc = "Opens the application launcher",
         .func = struct {
             fn launch(_: *Shell, _: *Params) !Result {
-                const window: Window = .atlas("win", .{
+                const window: Window = .atlas(.static(.window), .{
                     .contents = try windows.apps.init(),
                     .active = true,
                 });
@@ -478,11 +478,11 @@ pub const window_commands = .{
                 const adds = try allocator.create(popups.quit.PopupQuit);
                 adds.* = .{
                     .icons = .{
-                        .atlas("bar", .{
+                        .atlas(.static(.bar), .{
                             .source = .{ .y = 11.0 / TOTAL_BAR_SPRITES, .w = 1.0, .h = 1.0 / TOTAL_BAR_SPRITES },
                             .size = .{ .w = 64, .h = 64 },
                         }),
-                        .atlas("bar", .{
+                        .atlas(.static(.bar), .{
                             .source = .{ .y = 12.0 / TOTAL_BAR_SPRITES, .w = 1.0, .h = 1.0 / TOTAL_BAR_SPRITES },
                             .size = .{ .w = 64, .h = 64 },
                         }),
@@ -490,7 +490,7 @@ pub const window_commands = .{
                 };
                 try events.EventManager.event_popup_create.send(.{
                     .global = true,
-                    .popup = .atlas("win", .{
+                    .popup = .atlas(.static(.window), .{
                         .title = "Quit SandEEE",
                         .source = .{ .w = 0, .h = 0 },
                         .pos = Rect.initCentered(
@@ -514,7 +514,7 @@ pub const window_commands = .{
         .desc = "Opens the file manager",
         .func = struct {
             fn files(_: *Shell, _: *Params) !Result {
-                const window: Window = .atlas("win", .{
+                const window: Window = .atlas(.static(.window), .{
                     .contents = try windows.explorer.init(),
                     .active = true,
                 });
@@ -533,7 +533,7 @@ pub const email_commands = .{
         .desc = "Opens the email browser",
         .func = struct {
             fn mail(_: *Shell, _: *Params) !Result {
-                const window: Window = .atlas("win", .{
+                const window: Window = .atlas(.static(.window), .{
                     .contents = try windows.email.init(),
                     .active = true,
                 });

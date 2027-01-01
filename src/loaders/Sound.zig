@@ -14,7 +14,7 @@ const log = util.log;
 const Config = system.Config;
 const files = system.files;
 
-name: []const u8,
+name: SoundManager.Index,
 data: DataSource,
 
 const Self = @This();
@@ -30,5 +30,5 @@ pub fn unload(self: *const Self) void {
 }
 
 pub fn format(self: Self, writer: anytype) !void {
-    try writer.print("sound '{s}' from {f}", .{ self.name, self.data });
+    try writer.print("sound '{f}' from {f}", .{ self.name, self.data });
 }

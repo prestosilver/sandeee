@@ -63,8 +63,8 @@ pub const NotificationData = struct {
     pub fn drawContents(self: *NotificationData, idx: usize) !void {
         const desk_size = Graphics.getSize();
 
-        const font = FontManager.get("main").?;
-        const shader = ShaderManager.get("base").?;
+        const font = FontManager.get(.static(.main)).?;
+        const shader = ShaderManager.get(.static(.base)).?;
 
         if (self.icon) |*icon| {
             icon.data.size.w = 60;

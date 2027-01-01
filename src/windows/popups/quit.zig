@@ -36,8 +36,8 @@ pub const PopupQuit = struct {
     icons: [2]Sprite,
 
     pub fn draw(self: *Self, bnds: Rect) !void {
-        const shader = ShaderManager.get("base").?;
-        const font = FontManager.get("main").?;
+        const shader = ShaderManager.get(.static(.base)).?;
+        const font = FontManager.get(.static(.main)).?;
 
         try SpriteBatch.global.draw(Sprite, &self.icons[0], shader, .{ .x = bnds.x + 55, .y = bnds.y });
         try SpriteBatch.global.draw(Sprite, &self.icons[1], shader, .{ .x = bnds.x + 231, .y = bnds.y });

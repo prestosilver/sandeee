@@ -40,7 +40,7 @@ pub const PopupFolderPick = struct {
     data: *anyopaque,
 
     pub fn draw(self: *Self, bnds: Rect) !void {
-        const font = FontManager.get("main").?;
+        const font = FontManager.get(.static(.main)).?;
 
         try font.draw(.{
             .pos = bnds.location(),
@@ -55,18 +55,18 @@ pub const PopupFolderPick = struct {
             try allocator.dupe(u8, self.path.items);
         defer allocator.free(text);
 
-        const text_background: Sprite = .atlas("ui", .{
+        const text_background: Sprite = .atlas(.static(.ui), .{
             .source = .{ .x = 2.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
             .size = .{ .w = bnds.w - 60, .h = 32 },
         });
 
-        const text_foreground: Sprite = .atlas("ui", .{
+        const text_foreground: Sprite = .atlas(.static(.ui), .{
             .source = .{ .x = 3.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
             .size = .{ .w = bnds.w - 64, .h = 28 },
         });
 
-        try SpriteBatch.global.draw(Sprite, &text_background, ShaderManager.get("base").?, .{ .x = bnds.x + 28, .y = bnds.y + font.size * 2 - 4 });
-        try SpriteBatch.global.draw(Sprite, &text_foreground, ShaderManager.get("base").?, .{ .x = bnds.x + 30, .y = bnds.y + font.size * 2 - 2 });
+        try SpriteBatch.global.draw(Sprite, &text_background, ShaderManager.get(.static(.base)).?, .{ .x = bnds.x + 28, .y = bnds.y + font.size * 2 - 4 });
+        try SpriteBatch.global.draw(Sprite, &text_foreground, ShaderManager.get(.static(.base)).?, .{ .x = bnds.x + 30, .y = bnds.y + font.size * 2 - 2 });
 
         try font.draw(.{
             .pos = bnds.location().add(.{ .x = 30, .y = font.size * 2 }),

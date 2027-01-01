@@ -23,7 +23,7 @@
                     .border_width = 0,
 
                     .icon = .{
-                        .atlas = "icons",
+                        .atlas = .icons,
                         .source = .{ .x = 0.375, .y = 0.5, .w = 0.125, .h = 0.125 },
                         .size = .{ .w = 32, .h = 32 },
                     },
@@ -33,7 +33,7 @@
                     .border_width = 0,
 
                     .icon = .{
-                        .atlas = "icons",
+                        .atlas = .icons,
                         .source = .{ .x = 0.375, .y = 0.0, .w = 0.125, .h = 0.125 },
                         .size = .{ .w = 32, .h = 32 },
                     },

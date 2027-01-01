@@ -41,7 +41,7 @@ pub const new = struct {
         defer result.deinit();
 
         const window_data = try VmWindow.init();
-        const window: Window = .atlas("win", .{
+        const window: Window = .atlas(.static(.window), .{
             .source = Rect{ .w = 1, .h = 1 },
             .contents = window_data,
             .active = true,
@@ -105,8 +105,8 @@ pub const render = struct {
             return;
         }
 
-        if (TextureManager.get(data[1..2]) == null) {
-            log.warn("texture id {x} is missing", .{data[1..2]});
+        if (TextureManager.get(.dynamic(data[1])) == null) {
+            log.warn("texture id {x} is missing", .{data[1]});
             return;
         }
 
@@ -127,7 +127,7 @@ pub const render = struct {
         };
 
         if (VmWindow.VMData.used_ids[aid]) |self| {
-            return self.addRect(data[1..2], src, dst);
+            return self.addRect(.dynamic(data[1]), src, dst);
         }
 
         return;

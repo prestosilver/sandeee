@@ -128,7 +128,7 @@ pub fn update(self: *GSDisks, dt: f32) !void {
 
     if (self.auto) self.remaining -= dt;
 
-    const select_sound = SoundManager.get("blip").?;
+    const select_sound = SoundManager.get(.static(.blip)).?;
 
     if (self.remaining <= 0) {
         try select_sound.play();
@@ -165,8 +165,8 @@ pub fn draw(self: *GSDisks, _: Size) !void {
     var pos = Vec2{ .x = 100, .y = 100 };
     var line_buf: [256]u8 = undefined;
 
-    const font = FontManager.get("bios").?;
-    const shader = ShaderManager.get("base").?;
+    const font = FontManager.get(.static(.bios)).?;
+    const shader = ShaderManager.get(.static(.base)).?;
 
     try SpriteBatch.global.draw(Sprite, &self.logo_sprite, shader, .{ .x = pos.x, .y = pos.y });
     pos.y += self.logo_sprite.data.size.h;
@@ -217,7 +217,7 @@ pub fn draw(self: *GSDisks, _: Size) !void {
 pub fn keypress(self: *GSDisks, key: wio.Key, _: wio.Modifiers, down: bool) !void {
     if (!down) return;
 
-    const blip_sound = SoundManager.get("blip").?;
+    const blip_sound = SoundManager.get(.static(.blip)).?;
 
     self.auto = false;
     switch (key) {

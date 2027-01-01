@@ -20,6 +20,7 @@ const Vec3 = math.Vec3;
 
 const Sprite = drawers.Sprite;
 
+const TextureManager = util.TextureManager;
 const ShaderManager = util.ShaderManager;
 const SoundManager = util.SoundManager;
 const FontManager = util.FontManager;
@@ -49,16 +50,16 @@ const strings = data.strings;
 
 const GSLoading = @This();
 
-const TEXTURE_NAMES = [_][2][]const u8{
-    .{ "window_frame_path", "win" },
-    .{ "wallpaper_path", "wall" },
-    .{ "bar_texture_path", "bar" },
-    .{ "ui_texture_path", "ui" },
-    .{ "icons_texture_path", "icons" },
-    .{ "bigicons_texture_path", "big_icons" },
-    .{ "cursor_texture_path", "cursor" },
-    .{ "bar_logo_path", "barlogo" },
-    .{ "email_logo_path", "email-logo" },
+const TEXTURE_NAMES = [_](struct { setting: []const u8, name: TextureManager.Index }){
+    .{ .setting = "window_frame_path", .name = .static(.window) },
+    .{ .setting = "wallpaper_path", .name = .static(.wallpaper) },
+    .{ .setting = "bar_texture_path", .name = .static(.bar) },
+    .{ .setting = "ui_texture_path", .name = .static(.ui) },
+    .{ .setting = "icons_texture_path", .name = .static(.icons) },
+    .{ .setting = "bigicons_texture_path", .name = .static(.big_icons) },
+    .{ .setting = "cursor_texture_path", .name = .static(.cursor) },
+    .{ .setting = "bar_logo_path", .name = .static(.bar_logo) },
+    .{ .setting = "email_logo_path", .name = .static(.email_logo) },
 };
 const LOAD_WAIT = if (builtin.mode == .debug) 0.0 else 1.0;
 const FADE_STEPS = 23;
@@ -104,8 +105,8 @@ fn loadThread(in_self: *GSLoading, load_error: *?[]const u8) void {
             var texture_loaders: [TEXTURE_NAMES.len]Loader = undefined;
             inline for (TEXTURE_NAMES, 0..) |texture_entry, i| {
                 texture_loaders[i] = try .init(loaders.Texture{
-                    .name = texture_entry[1],
-                    .data = .{ .setting = .{ .name = texture_entry[0] } },
+                    .name = texture_entry.name,
+                    .data = .{ .setting = .{ .name = texture_entry.setting } },
                 });
 
                 try textures.require(&texture_loaders[i]);
@@ -114,7 +115,7 @@ fn loadThread(in_self: *GSLoading, load_error: *?[]const u8) void {
 
             var main_font_load: Loader = try .init(loaders.Font{
                 .data = .{ .path = font_path },
-                .name = "main",
+                .name = .static(.main),
             });
             try main_font_load.require(&settings);
 
@@ -125,19 +126,19 @@ fn loadThread(in_self: *GSLoading, load_error: *?[]const u8) void {
 
             var login_sound_load: Loader = try .init(loaders.Sound{
                 .data = .{ .setting = .{ .name = "login_sound_path" } },
-                .name = "login",
+                .name = .static(.login),
             });
             try login_sound_load.require(&settings);
 
             var logout_sound_load: Loader = try .init(loaders.Sound{
                 .data = .{ .setting = .{ .name = "logout_sound_path" } },
-                .name = "logout",
+                .name = .static(.logout),
             });
             try logout_sound_load.require(&settings);
 
             var message_sound_load: Loader = try .init(loaders.Sound{
                 .data = .{ .setting = .{ .name = "message_sound_path" } },
-                .name = "message",
+                .name = .static(.message),
             });
             try message_sound_load.require(&settings);
 
@@ -186,7 +187,7 @@ pub fn setup(self: *GSLoading) !void {
         self.loading_thread = try std.Thread.spawn(.{}, GSLoading.loadThread, .{ self, &self.load_error });
     }
 
-    windows.email.notif = .atlas("icons", .{
+    windows.email.notif = .atlas(.static(.icons), .{
         .source = .{ .x = 0.0 / 8.0, .y = 1.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
         .size = .{},
     });
@@ -211,7 +212,7 @@ pub fn update(self: *GSLoading, dt: f32) !void {
     try events.EventManager.event_state_change.send(.{ .target_state = .windowed });
 
     // play login sound
-    try SoundManager.get("login").?.play();
+    try SoundManager.get(.static(.login)).?.play();
 }
 
 pub fn draw(self: *GSLoading, size: Size) !void {
@@ -221,7 +222,7 @@ pub fn draw(self: *GSLoading, size: Size) !void {
     const round_fade: f32 = @round(std.math.clamp(self.wait / fade_time, 0, 1) * FADE_STEPS);
     const fade: f32 = round_fade / FADE_STEPS;
 
-    const shader = ShaderManager.get("base").?;
+    const shader = ShaderManager.get(.static(.base)).?;
 
     // draw the logo
     self.logo_sprite.data.color.a = fade;

@@ -42,7 +42,7 @@ pub const new = struct {
             Graphics.lock();
             defer Graphics.unlock();
 
-            try TextureManager.put(result, Texture.init());
+            try TextureManager.put(.dynamic(result[0]), Texture.init());
         }
 
         texture_idx +%= 1;
@@ -56,7 +56,7 @@ pub const row = struct {
         const idx = data[0];
         var tmp = data[1..];
 
-        const texture = TextureManager.get(&.{idx}) orelse return;
+        const texture = TextureManager.get(.dynamic(idx)) orelse return;
 
         while (tmp.len > 8) {
             const len = std.mem.bytesToValue(u8, &tmp[0]);
@@ -79,7 +79,7 @@ pub const pixel = struct {
         const idx = data[0];
         var tmp = data[1..];
 
-        const texture = TextureManager.get(&.{idx}) orelse return;
+        const texture = TextureManager.get(.dynamic(idx)) orelse return;
 
         while (tmp.len > 7) {
             const x = std.mem.bytesToValue(u16, tmp[0..2]);
@@ -101,7 +101,7 @@ pub const destroy = struct {
         defer Graphics.unlock();
 
         const idx = data[0];
-        TextureManager.remove(&.{idx});
+        TextureManager.remove(.dynamic(idx));
     }
 };
 
@@ -110,7 +110,7 @@ pub const upload = struct {
         if (data.len == 1) {
             const idx = data[0];
 
-            const texture = TextureManager.get(&.{idx}) orelse return;
+            const texture = TextureManager.get(.dynamic(idx)) orelse return;
             try texture.upload();
 
             return;
@@ -119,7 +119,7 @@ pub const upload = struct {
         const idx = data[0];
         const image = data[1..];
 
-        const texture = TextureManager.get(&.{idx}) orelse return;
+        const texture = TextureManager.get(.dynamic(idx)) orelse return;
         texture.loadMem(image) catch {
             return error.InvalidPsuedoData;
         };
@@ -134,7 +134,7 @@ pub const save = struct {
         const idx = data[0];
         const image = data[1..];
 
-        const texture = TextureManager.get(&.{idx}) orelse return;
+        const texture = TextureManager.get(.dynamic(idx)) orelse return;
 
         if (vm_instance) |vmi| {
             const root = try vmi.root.resolve();

@@ -10,8 +10,8 @@ const log = util.log;
 
 const Self = @This();
 
+name: ShaderManager.Index,
 files: [2]Shader.ShaderFile,
-name: []const u8,
 
 pub fn load(self: *const Self) loaders.Loader.LoaderError!void {
     Graphics.lock();
@@ -31,5 +31,5 @@ pub fn unload(self: *const Self) void {
 }
 
 pub fn format(self: Self, writer: anytype) !void {
-    try writer.print("the '{s}' shader", .{self.name});
+    try writer.print("the '{f}' shader", .{self.name});
 }

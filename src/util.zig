@@ -1,6 +1,11 @@
 const std = @import("std");
 const builtin = @import("builtin");
 
+const TextureNames = enum { err, sad, none, window, ui, icons, big_icons, white, email_logo, bar, bios, logo, load, wallpaper, bar_logo, cursor };
+const ShaderNames = enum { base, font, crt, clear };
+const SoundNames = enum { bg, blip, select, message, login, logout };
+const FontNames = enum { bios, main };
+
 pub var io: std.Io = if (builtin.is_test)
     std.testing.io
 else
@@ -24,10 +29,22 @@ pub const panic = @import("util/panic.zig");
 pub const http = @import("util/http.zig");
 pub const meta = @import("util/meta.zig");
 pub const log = @import("util/log.zig").log;
-pub const TextureManager = ResourceManager(Texture);
-pub const ShaderManager = ResourceManager(Shader);
-pub const SoundManager = ResourceManager(Audio.Sound);
-pub const FontManager = ResourceManager(Font);
+pub const TextureManager = ResourceManager(Texture, .{
+    .StaticName = TextureNames,
+    .index_bits = 16,
+});
+pub const ShaderManager = ResourceManager(Shader, .{
+    .StaticName = ShaderNames,
+    .index_bits = 4,
+});
+pub const SoundManager = ResourceManager(Audio.Sound, .{
+    .StaticName = SoundNames,
+    .index_bits = 16,
+});
+pub const FontManager = ResourceManager(Font, .{
+    .StaticName = FontNames,
+    .index_bits = 4,
+});
 pub const SpriteBatch = @import("util/SpriteBatch.zig");
 pub const DiskSorter = @import("util/DiskSorter.zig");
 pub const Allocator = @import("util/Allocator.zig");

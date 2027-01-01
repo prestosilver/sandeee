@@ -49,7 +49,7 @@ pub fn checkVersion() void {
     if (instance.version.major != @backingInt(options.SANDEEE_VERSION.phase) or
         instance.version.index != options.SANDEEE_VERSION.index)
     {
-        const update_window: Window = .atlas("win", .{
+        const update_window: Window = .atlas(.static(.window), .{
             .source = .{ .w = 1, .h = 1 },
             .pos = .{ .w = 600, .h = 350 },
             .contents = windows.update.init() catch return,

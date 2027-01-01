@@ -169,7 +169,7 @@ pub fn notification(event: system_events.EventNotificationSend) !void {
     const notif = try allocator.create(Notification);
     errdefer allocator.destroy(notif);
 
-    notif.* = .atlas("ui", .{
+    notif.* = .atlas(.static(.ui), .{
         .title = event.title,
         .text = event.text,
         .icon = event.icon,
@@ -201,7 +201,7 @@ pub fn settingSet(event: system_events.EventSettingSet) !void {
 
         Graphics.setClearColor(instance.color);
     } else if (std.mem.eql(u8, event.setting, "wallpaper_path")) {
-        const texture = TextureManager.get("wall") orelse return;
+        const texture = TextureManager.get(.static(.wallpaper)) orelse return;
         texture.loadFile(event.value) catch return;
     }
 }
@@ -211,22 +211,22 @@ pub fn setup(self: *GSWindowed) !void {
 
     Graphics.setClearColor(self.color);
 
-    Window.Data.WindowContents.scroll_sp[0] = .atlas("ui", .{
+    Window.Data.WindowContents.scroll_sp[0] = .atlas(.static(.ui), .{
         .source = .{ .w = 2.0 / 8.0, .h = 2.0 / 8.0 },
         .size = .{ .w = 20, .h = 20 },
     });
 
-    Window.Data.WindowContents.scroll_sp[1] = .atlas("ui", .{
+    Window.Data.WindowContents.scroll_sp[1] = .atlas(.static(.ui), .{
         .source = .{ .y = 2.0 / 8.0, .w = 2.0 / 8.0, .h = 1.0 / 8.0 },
         .size = .{ .w = 20, .h = 64 },
     });
 
-    Window.Data.WindowContents.scroll_sp[2] = .atlas("ui", .{
+    Window.Data.WindowContents.scroll_sp[2] = .atlas(.static(.ui), .{
         .source = .{ .y = 6.0 / 8.0, .w = 2.0 / 8.0, .h = 2.0 / 8.0 },
         .size = .{ .w = 20, .h = 20 },
     });
 
-    Window.Data.WindowContents.scroll_sp[3] = .atlas("ui", .{
+    Window.Data.WindowContents.scroll_sp[3] = .atlas(.static(.ui), .{
         .source = .{ .y = 3.0 / 8.0, .w = 2.0 / 8.0, .h = 3.0 / 8.0 },
         .size = .{ .w = 20, .h = 30 },
     });
@@ -239,7 +239,7 @@ pub fn setup(self: *GSWindowed) !void {
     events.EventManager.event_debug_set.attach(debugSet);
 
     if (Config.getBool("show_welcome") orelse true) {
-        const window: Window = .atlas("win", .{
+        const window: Window = .atlas(.static(.window), .{
             .source = Rect{ .w = 1, .h = 1 },
             .pos = .{ .w = 600, .h = 350 },
             .contents = try windows_mod.welcome.init(),
@@ -323,7 +323,7 @@ pub fn draw(self: *GSWindowed, size: Size) !void {
         }
     }
 
-    const shader = ShaderManager.get("base").?;
+    const shader = ShaderManager.get(.static(.base)).?;
 
     // draw wallpaper
     try SpriteBatch.global.draw(Wall, self.wallpaper, shader, .{});
@@ -517,7 +517,7 @@ pub fn keypress(self: *GSWindowed, key: wio.Key, mods: wio.Modifiers, down: bool
     }
 
     if (key == .p and mods.control and mods.shift and down) {
-        const window: Window = .atlas("win", .{
+        const window: Window = .atlas(.static(.window), .{
             .source = .{ .w = 1, .h = 1 },
             .pos = .{ .w = 400, .h = 500 },
             .contents = try windows_mod.tasks.init(),

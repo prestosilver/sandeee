@@ -70,7 +70,7 @@ pub const TasksData = struct {
     }
 
     pub fn draw(self: *Self, bnds: *Rect, _: *Window.Data.WindowContents.WindowProps) !void {
-        const font = FontManager.get("main").?;
+        const font = FontManager.get(.static(.main)).?;
 
         self.panel[0].data.size.w = 350;
         self.panel[0].data.size.h = 282;
@@ -206,41 +206,41 @@ pub fn init() !Window.Data.WindowContents {
     const self = try allocator.create(TasksData);
     self.* = .{
         .panel = .{
-            .atlas("ui", .{
+            .atlas(.static(.ui), .{
                 .source = .{ .x = 2.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
                 .size = .{ .w = 2.0, .h = 32.0 },
             }),
-            .atlas("ui", .{
+            .atlas(.static(.ui), .{
                 .source = .{ .x = 3.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
                 .size = .{ .w = 2.0, .h = 28.0 },
             }),
         },
         .scroll_sprites = .{
-            .atlas("ui", .{
+            .atlas(.static(.ui), .{
                 .source = .{ .w = 2.0 / 8.0, .h = 2.0 / 8.0 },
                 .size = .{ .w = 20, .h = 20 },
             }),
-            .atlas("ui", .{
+            .atlas(.static(.ui), .{
                 .source = .{ .y = 2.0 / 8.0, .w = 2.0 / 8.0, .h = 1.0 / 8.0 },
                 .size = .{ .w = 20, .h = 64 },
             }),
-            .atlas("ui", .{
+            .atlas(.static(.ui), .{
                 .source = .{ .y = 6.0 / 8.0, .w = 2.0 / 8.0, .h = 2.0 / 8.0 },
                 .size = .{ .w = 20, .h = 20 },
             }),
-            .atlas("ui", .{
+            .atlas(.static(.ui), .{
                 .source = .{ .y = 3.0 / 8.0, .w = 2.0 / 8.0, .h = 3.0 / 8.0 },
                 .size = .{ .w = 20, .h = 30 },
             }),
         },
-        .shader = ShaderManager.get("base").?,
+        .shader = ShaderManager.get(.static(.base)).?,
         .stats = try Vm.Manager.getStats(),
-        .render_graph = .atlas("white", .{
+        .render_graph = .atlas(.static(.white), .{
             .size = .{ .w = 100, .h = 100 },
             .data = try allocator.dupe(f32, &@as([20]f32, @splat(0.0))),
             .color = .mix(.black, .red, 0.5),
         }),
-        .vm_graph = .atlas("white", .{
+        .vm_graph = .atlas(.static(.white), .{
             .size = .{ .w = 100, .h = 100 },
             .data = try allocator.dupe(f32, &@as([20]f32, @splat(0.0))),
             .color = .mix(.white, .red, 0.5),

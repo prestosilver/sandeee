@@ -63,7 +63,7 @@ pub fn run(self: *const Eln, shell: *Shell) !void {
 
         try events.EventManager.event_popup_create.send(.{
             .global = true,
-            .popup = .atlas("win", .{
+            .popup = .atlas(.static(.window), .{
                 .title = "Error",
                 .source = .{ .w = 1, .h = 1 },
                 .pos = Rect.initCentered(

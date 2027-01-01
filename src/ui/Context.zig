@@ -181,7 +181,7 @@ pub fn drawRectangle(self: *Context, bounds: Rect, color: Color) void {
     const rounded = bounds.round();
     self.sprite_batch.draw(
         Sprite,
-        &.atlas("white", .{
+        &.atlas(.static(.white), .{
             .source = .{ .w = 1, .h = 1 },
             .size = rounded.size(),
             .color = color,
@@ -587,7 +587,7 @@ fn toValue(comptime T: type, comptime value: anytype) T {
         const source = toValue(Rect, value.source);
 
         if (@hasField(@TypeOf(value), "atlas"))
-            return .atlas(value.atlas, .{
+            return .atlas(.static(value.atlas), .{
                 .size = size,
                 .source = source,
             })

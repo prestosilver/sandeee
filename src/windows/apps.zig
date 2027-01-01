@@ -76,7 +76,7 @@ pub const LauncherData = struct {
     }
 
     pub fn draw(self: *Self, bnds: *Rect, props: *Window.Data.WindowContents.WindowProps) !void {
-        const font = FontManager.get("main").?;
+        const font = FontManager.get(.static(.main)).?;
 
         if (props.scroll == null) {
             props.scroll = .{
@@ -122,12 +122,12 @@ pub const LauncherData = struct {
                         .size = .{ .w = 64, .h = 64 },
                     })
                 else
-                    .atlas("error", .{
+                    .atlas(.static(.err), .{
                         .source = .{ .w = 1, .h = 1 },
                         .size = .{ .w = 64, .h = 64 },
                     });
 
-                const shader = ShaderManager.get("base").?;
+                const shader = ShaderManager.get(.static(.base)).?;
 
                 try SpriteBatch.global.draw(Sprite, &icon_spr, shader, .{ .x = bnds.x + x + 6 + 16, .y = bnds.y + y + 6 });
 
@@ -192,25 +192,25 @@ pub fn init() !Window.Data.WindowContents {
     self.* = .{
         .idx = g_idx,
 
-        .gray = .atlas("ui", .{
+        .gray = .atlas(.static(.ui), .{
             .source = .{ .x = 3.0 / 8.0, .y = 4.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
             .size = .{ .w = 72, .h = 72 },
         }),
-        .menubar = .atlas("ui", .{
+        .menubar = .atlas(.static(.ui), .{
             .source = .{ .x = 4.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 4.0 / 8.0 },
             .size = .{ .h = 40.0 },
         }),
         .text_box = .{
-            .atlas("ui", .{
+            .atlas(.static(.ui), .{
                 .source = .{ .x = 2.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
                 .size = .{ .w = 2.0, .h = 32.0 },
             }),
-            .atlas("ui", .{
+            .atlas(.static(.ui), .{
                 .source = .{ .x = 3.0 / 8.0, .y = 3.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
                 .size = .{ .w = 2.0, .h = 28.0 },
             }),
         },
-        .sel = .atlas("big_icons", .{
+        .sel = .atlas(.static(.big_icons), .{
             .source = .{ .x = 2.0 / 8.0, .y = 0.0 / 8.0, .w = 1.0 / 8.0, .h = 1.0 / 8.0 },
             .size = .{ .w = 64.0, .h = 64.0 },
         }),

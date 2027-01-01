@@ -32,7 +32,7 @@ const DrawerTextureKind = enum {
 
 const DrawerTexture = union(DrawerTextureKind) {
     none,
-    atlas: []const u8,
+    atlas: TextureManager.Index,
     texture: Texture,
 
     pub fn equals(self: *const DrawerTexture, other: DrawerTexture) bool {
@@ -40,7 +40,7 @@ const DrawerTexture = union(DrawerTextureKind) {
 
         return switch (self.*) {
             .none => true,
-            .atlas => std.mem.eql(u8, self.atlas, other.atlas),
+            .atlas => self.atlas == other.atlas,
             .texture => self.texture.tex == other.texture.tex,
         };
     }
@@ -48,14 +48,14 @@ const DrawerTexture = union(DrawerTextureKind) {
     pub fn dupe(self: *const DrawerTexture) Error!DrawerTexture {
         return switch (self.*) {
             .none => .none,
-            .atlas => .{ .atlas = try allocator.dupe(u8, self.atlas) },
+            .atlas => .{ .atlas = self.atlas },
             .texture => .{ .texture = self.texture },
         };
     }
 
     pub fn deinit(self: *const DrawerTexture) void {
         return switch (self.*) {
-            .atlas => allocator.free(self.atlas),
+            .atlas => {},
             .texture => {},
             .none => {},
         };
@@ -85,7 +85,7 @@ pub fn Drawer(comptime T: type) type {
             };
         }
 
-        pub fn atlas(texture: []const u8, data: T) DrawerSelf {
+        pub fn atlas(texture: TextureManager.Index, data: T) DrawerSelf {
             return .{
                 .texture = .{ .atlas = texture },
                 .data = data,
@@ -253,7 +253,7 @@ pub fn render(sb: *Self) Error!void {
             const target_tex = switch (entry.texture) {
                 .none => &Texture{ .tex = .invalid, .size = .{}, .buffer = &.{} },
                 .atlas => |a| TextureManager.get(a) orelse
-                    TextureManager.get("error") orelse
+                    TextureManager.get(.static(.err)) orelse
                     return error.TextureMissing,
                 .texture => |t| &t,
             };

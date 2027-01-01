@@ -51,10 +51,10 @@ pub fn deinit(_: *GSCrash) void {}
 pub fn draw(self: *GSCrash, size: Size) !void {
     SpriteBatch.global.scissor = null;
 
-    if (ShaderManager.get("base")) |shader|
+    if (ShaderManager.get(.static(.base))) |shader|
         try SpriteBatch.global.draw(Sprite, &self.sad_sprite, shader, .{ .x = 100, .y = 100 });
 
-    if (FontManager.get("bios")) |font| {
+    if (FontManager.get(.static(.bios))) |font| {
         try font.draw(.{
             .text = "ERROR:",
             .pos = .{ .x = 300, .y = 100 },

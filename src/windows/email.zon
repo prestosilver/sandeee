@@ -14,7 +14,7 @@
                     .kind = "Icon",
 
                     .sprite = .{
-                        .atlas = "email-logo",
+                        .atlas = .email_logo,
                         .source = .{ .w = 1, .h = 1 },
                         .size = .{ .w = 256, .h = 72 },
                     },

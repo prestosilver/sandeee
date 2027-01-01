@@ -16,7 +16,7 @@ const Config = system.Config;
 
 const Self = @This();
 
-name: []const u8,
+name: FontManager.Index,
 data: union(enum) {
     path: []const u8,
     data: []const u8,
@@ -49,5 +49,5 @@ pub fn unload(self: *const Self) void {
 }
 
 pub fn format(self: Self, writer: anytype) !void {
-    try writer.print("font '{s}'", .{self.name});
+    try writer.print("font '{f}'", .{self.name});
 }

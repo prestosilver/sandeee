@@ -24,7 +24,7 @@ pub const DESCRIPTION = "Opens the text editor";
 pub const HELP = "edit [:help] [file]";
 
 pub fn edit(self: *Shell, params: *Shell.Params) !Shell.Result {
-    const window: Window = .atlas("win", .{
+    const window: Window = .atlas(.static(.window), .{
         .source = Rect{ .w = 1, .h = 1 },
         .contents = try windows.editor.init(),
         .active = true,

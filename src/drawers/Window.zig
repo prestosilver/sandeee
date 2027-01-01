@@ -135,7 +135,7 @@ pub const WindowData = struct {
             if (self.props.scroll) |scroll_data| {
                 if (scroll_data.maxy <= 0) return;
 
-                const shader = ShaderManager.get("base");
+                const shader = ShaderManager.get(.static(.base));
 
                 const scroll_pc = scroll_data.value / scroll_data.maxy;
 
@@ -482,7 +482,7 @@ pub const WindowData = struct {
         else
             Color{ .r = 0.75, .g = 0.75, .b = 0.75 };
 
-        const font = FontManager.get("main").?;
+        const font = FontManager.get(.static(.main)).?;
 
         try font.draw(.{
             .text = self.contents.props.info.name,
@@ -510,7 +510,7 @@ pub const WindowData = struct {
         bnds.w -= 12;
         bnds.h -= 40;
 
-        const shader = ShaderManager.get("base").?;
+        const shader = ShaderManager.get(.static(.base)).?;
 
         try SpriteBatch.global.addEntry(&.{
             .texture = .none,

@@ -179,9 +179,9 @@ pub fn resize(w: usize, h: usize) void {
 
     var iter = ShaderManager.iterator();
     while (iter.next()) |entry| {
-        entry.value_ptr.*.setMat4("projection", proj);
-        entry.value_ptr.*.setFloat("screen_width", @as(f32, @floatFromInt(w)));
-        entry.value_ptr.*.setFloat("screen_height", @as(f32, @floatFromInt(h)));
+        entry.setMat4("projection", proj);
+        entry.setFloat("screen_width", @as(f32, @floatFromInt(w)));
+        entry.setFloat("screen_height", @as(f32, @floatFromInt(h)));
     }
 }
 

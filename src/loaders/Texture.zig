@@ -17,7 +17,7 @@ const log = util.log;
 
 const Self = @This();
 
-name: []const u8,
+name: TextureManager.Index,
 data: DataSource,
 
 pub fn load(self: *const Self) loaders.Loader.LoaderError!void {
@@ -31,5 +31,5 @@ pub fn unload(self: *const Self) void {
 }
 
 pub fn format(self: Self, writer: anytype) !void {
-    try writer.print("texture '{s}' from {f}", .{ self.name, self.data });
+    try writer.print("texture '{f}' from {f}", .{ self.name, self.data });
 }

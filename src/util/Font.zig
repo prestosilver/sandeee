@@ -151,7 +151,7 @@ pub const drawParams = struct {
 
 pub fn draw(self: *Font, params: drawParams) !void {
     const batch = params.batch orelse &SpriteBatch.global;
-    const shader = params.shader orelse ShaderManager.get("font").?;
+    const shader = params.shader orelse ShaderManager.get(.static(.font)).?;
 
     var pos = if (params.origin) |orig| orig.* else params.pos;
     var srect = Rect{ .w = 1, .h = 1 };
